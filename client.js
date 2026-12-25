@@ -147,7 +147,6 @@ window.__ModuleLoader__.load({
   --dsh-sf-accent: var(--dsw-alias-state-business-primary, #4d6bfe);
   background-color: rgba(77, 107, 254, 0.045);
   background-color: color-mix(in srgb, var(--dsh-sf-accent) 5%, transparent);
-  box-shadow: inset 2px 0 0 0 color-mix(in srgb, var(--dsh-sf-accent) 35%, transparent);
 }
 [data-sidebar-list-area] [data-row-key^="workspace:"][${ANC_ATTR}="1"]:hover {
   background-color: rgba(77, 107, 254, 0.1);
@@ -159,7 +158,6 @@ window.__ModuleLoader__.load({
 [data-sidebar-list-area] [data-row-key^="workspace:"][${ANC_ATTR}="1"][${DEPTH_ATTR}="1"] {
   background-color: rgba(77, 107, 254, 0.085);
   background-color: color-mix(in srgb, var(--dsh-sf-accent) 9%, transparent);
-  box-shadow: inset 3px 0 0 0 color-mix(in srgb, var(--dsh-sf-accent) 70%, transparent);
 }
 [data-sidebar-list-area] [data-row-key^="workspace:"][${ANC_ATTR}="1"][${DEPTH_ATTR}="1"] > span:first-child {
   color: var(--dsh-sf-accent);

@@ -5,11 +5,11 @@
 ## 它做什么
 
 1. **运行中的会话高亮**
-   状态为 `ongoing` 的会话行（圆环 loading 的那一行）会得到淡蓝底、左侧 3px 蓝色竖条和一条很轻的呼吸光晕；hover 时仍保留宿主自己的悬停底色。
+   状态为 `ongoing` 的会话行（圆环 loading 的那一行）会得到淡蓝底、左侧 3px 蓝色竖条和一条很轻的呼吸光晕；hover 时仍保留宿主自己的悬停底色。左侧竖条只属于会话行，目录行不带。
    状态以「运行中」为准：`session.running`，或会话自身不在跑但它的子代理目录里有运行中的子代理（此时状态点同样是 ongoing）。`warning`（待审批）和 `done`（完成未读）的会话本身不点亮——它们的原生状态点原样保留，便于区分「在干活」和「在等我」。
 
 2. **父级 / 祖父级行高亮**
-   侧栏工作区是按目录前缀嵌套的树（如 `聊天-通用 → 前端/前端-新核心项目 → zsampc-… → zsamp-cli`）。只要有任意一个运行中会话，它所在的工作区行及其所有祖先工作区行都会点亮，颜色从内到外逐级变淡：直接父级最深，祖父级浅一档，再往上变成一条很淡的底色。层级只标在 `workspace:` 行上，绝不落到会话行或搜索行。
+   侧栏工作区是按目录前缀嵌套的树（如 `聊天-通用 → 前端/前端-新核心项目 → zsampc-… → zsamp-cli`）。只要有任意一个运行中会话，它所在的工作区行及其所有祖先工作区行都会点亮，颜色从内到外逐级变淡：直接父级最深，祖父级浅一档，再往上变成一条很淡的底色。层级只标在 `workspace:` 行上，绝不落到会话行或搜索行。目录行只画背景色，**不画左侧竖条**（`box-shadow: inset ...` 只保留在运行中会话行）。
    折叠起来的组不渲染其会话行，因此高亮由会话/工作区数据模型推导，而不是靠 DOM 里已经挂载的行——折叠的父级同样会亮，展开后其运行行随即出现。
 
 3. **定位当前会话**
@@ -26,7 +26,7 @@
 ## 怎么做的
 
 - 全部在 `client.js` 的 Client 插件里：订阅 `sessions.list`、`workspaces.list` 与 `uiSession.sessionStatus`（`getSnapshot` / `subscribe`），状态变化后用 `requestAnimationFrame` 合并重算。
-- 高亮不直接改宿主的类名：在会话行与工作区行上写 `data-dsh-sf-run` / `data-dsh-sf-ancestor` / `data-dsh-sf-depth`，由插件注入的一份 CSS 画出来；不命中时还会主动摘除旧的标记。自身行用 `data-dsh-sf-run="1"`，祖先行用 `data-dsh-sf-ancestor="1"` 加 `data-dsh-sf-depth="1..3"`（更深按 3 封顶，颜色不继续变淡）。
+- 高亮不直接改宿主的类名：在会话行与工作区行上写 `data-dsh-sf-run` / `data-dsh-sf-ancestor` / `data-dsh-sf-depth`，由插件注入的一份 CSS 画出来；不命中时还会主动摘除旧的标记。自身行用 `data-dsh-sf-run="1"`（背景 + 左侧 3px 蓝条），祖先行用 `data-dsh-sf-ancestor="1"` 加 `data-dsh-sf-depth="1..3"`（更深按 3 封顶，颜色不继续变淡；只有背景色，无左侧竖条）。
 - 祖先关系优先按工作区数据（`workspaceId`、`sessionIds`、路径前缀）推导：这对折叠组有效，也不依赖 CSS Modules 的哈希类名。DOM 侧用 `data-sidebar-list-area`、`data-row-key="session:<id>" | "workspace:<key>"` 与「每个分组容器的首个子元素就是它自己的工作区行」这一结构定位父级；找不到的会话 id 忽略，不误标。
 - 定位按钮放在 `[data-sidebar-workspace-header]` 里 `div:has(> button[aria-expanded])` 的前面；按钮由插件原生创建并绑定 click，带独立的样式作用域。`data-sidebar-list-area` 或标题栏换掉时会在下一帧重新挂载。插件卸载时移除按钮、样式和所有 `data-dsh-sf-*` 标记，并把标题栏的 `margin-left: 0` 一并撤销。
 
