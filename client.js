@@ -123,7 +123,8 @@ window.__ModuleLoader__.load({
   --dsh-sf-accent: var(--dsw-alias-state-business-primary, #4d6bfe);
   background-color: rgba(77, 107, 254, 0.08);
   background-color: color-mix(in srgb, var(--dsh-sf-accent) 10%, transparent);
-  box-shadow: inset 3px 0 0 0 var(--dsh-sf-accent);
+  /* Running-session bar sits on the right edge: negative x-offset keeps it inside the row. */
+  box-shadow: inset -3px 0 0 0 var(--dsh-sf-accent);
 }
 [data-sidebar-list-area] [${RUN_ATTR}="1"]:hover {
   background-color: rgba(77, 107, 254, 0.15);
