@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Session focus",
+    "description": "Running sessions glow in the sidebar and light up their parent and ancestor workspaces; a header button jumps to and highlights the current session.",
+    "detail": "docs/DETAIL.md"
+  }
+}

@@ -1,0 +1,836 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>dsh-session-focus · harness</title>
+<style>
+  :root {
+    --dsw-alias-label-primary: #1f2328;
+    --dsw-alias-label-secondary: #4b5563;
+    --dsw-alias-label-tertiary: #8b93a1;
+    --dsw-alias-interactive-bg-hover: #eceef2;
+    --dsw-alias-state-business-primary: #4d6bfe;
+    --dsw-radius-sm: 8px;
+    --ds-ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", Arial, sans-serif;
+    background: #eef1f5;
+    color: var(--dsw-alias-label-primary);
+  }
+  .stage { min-height: 100vh; display: flex; justify-content: center; padding: 20px 0; }
+  .sidebar {
+    width: 320px; height: 590px; background: #fbfcfd; border: 1px solid #e6e9ef;
+    border-radius: 14px; display: flex; flex-direction: column; overflow: hidden;
+    box-shadow: 0 12px 32px rgba(15, 23, 42, 0.08);
+  }
+  /* ── host-like header / search controls ── */
+  .sectionHeader {
+    flex: none; display: flex; align-items: center; justify-content: flex-end; gap: 4px;
+    height: 36px; padding: 0 10px 0 16px; overflow: hidden;
+  }
+  .sectionLabel { font-size: 12px; color: var(--dsw-alias-label-tertiary); white-space: nowrap; flex: none; }
+  .searchSlot {
+    flex: 1; max-width: 28px; margin-left: auto; min-width: 0;
+    display: flex; align-items: center; justify-content: flex-end;
+  }
+  .searchSlot.open { max-width: none; }
+  .search { display: flex; align-items: center; gap: 2px; min-width: 0; }
+  .searchSlot.open .search { flex: 1; }
+  .searchInput {
+    flex: 1; min-width: 0; height: 28px; border: 1px solid #d9dde5; border-radius: 8px;
+    padding: 0 8px; font-size: 12px; outline: none; background: #fff; color: inherit;
+  }
+  .search:not(.searchOpen) .searchInput { display: none; }
+  .iconButton {
+    width: 28px; height: 28px; display: inline-flex; align-items: center; justify-content: center;
+    border: none; background: transparent; border-radius: 8px; padding: 0; flex: none;
+    color: var(--dsw-alias-label-secondary); cursor: pointer;
+  }
+  .iconButton:hover { background-color: var(--dsw-alias-interactive-bg-hover); }
+  .headerActions { display: flex; gap: 2px; align-items: center; flex: none; }
+  .headerActions.rail { margin-left: 0; }
+  .sidebar.searchOn .sectionLabel, .sidebar.searchOn .headerActions { display: none; }
+  /* ── host-like list ── */
+  [data-sidebar-list-area] { flex: 1; min-height: 0; overflow-y: auto; padding: 0 8px 12px; }
+  .groupSection { display: block; }
+  .projectRow {
+    height: 32px; display: flex; align-items: center; gap: 4px; border-radius: 8px;
+    box-sizing: border-box; background-clip: padding-box;
+    padding-inline: calc(8px + var(--dsh-workspace-indent, 0px)); cursor: pointer;
+    color: var(--dsw-alias-label-secondary);
+  }
+  .projectRow:hover { background: var(--dsw-alias-interactive-bg-hover); }
+  .projectRow.folderActive { background-color: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); }
+  .projectRow .slot { width: 16px; flex: none; display: inline-flex; align-items: center; justify-content: center; }
+  .projectRow .slot.folder { width: 20px; color: #7c8aa5; }
+  .projectRow .arrow { display: inline-flex; transition: transform 0.15s ease; }
+  .projectRow[aria-expanded="true"] .arrow { transform: rotate(90deg); }
+  .projectRow .projectText { flex: 1; min-width: 0; font-size: 13px; }
+  .projectRow .title { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .projectRow .rowActions { display: flex; gap: 2px; opacity: 0; transition: opacity 0.12s; }
+  .projectRow:hover .rowActions { opacity: 1; }
+  .projectRow .rowActions .iconButton { width: 22px; height: 22px; }
+  .sessionRow {
+    height: 32px; display: flex; align-items: center; gap: 4px; border-radius: 8px;
+    box-sizing: border-box; background-clip: padding-box;
+    padding-inline: calc(8px + var(--dsh-workspace-indent, 0px)); cursor: pointer; font-size: 13px;
+  }
+  .sessionRow:hover { background: var(--dsw-alias-interactive-bg-hover); }
+  .sessionRow.selected { background-color: #e9ebf0; }
+  .sessionRow > .slot { width: 20px; flex: none; display: inline-flex; align-items: center; justify-content: center; }
+  .sessionRow .title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sessionRow .trailing { flex: none; font-size: 11px; color: var(--dsw-alias-label-tertiary); padding-right: 4px; }
+  .searchResultRow .searchResultHeading { flex: 1; min-width: 0; display: flex; align-items: center; gap: 4px; }
+  .searchResultRow .searchResultHeading .slot { width: 20px; flex: none; display: inline-flex; align-items: center; justify-content: center; }
+  .searchResultRow .searchResultHeading .title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .dot { width: 12px; height: 12px; border-radius: 50%; display: inline-block; }
+  .dot[data-state="ongoing"] { border: 1.5px solid #c3ccff; border-top-color: #4d6bfe; animation: host-spin 0.9s linear infinite; }
+  .dot[data-state="warning"] { background: #f5a623; }
+  .dot[data-state="done"] { background: #34c77b; }
+  .dot[data-state="error"] { background: #e5484d; }
+  .dot[data-state="idle"] { background: #d7dbe3; }
+  @keyframes host-spin { to { transform: rotate(360deg); } }
+  .sessionOverflowButton {
+    display: block; width: calc(100% - 8px); height: 28px; margin: 0 0 2px 8px;
+    padding: 0 8px 0 calc(28px + var(--dsh-workspace-indent, 0px));
+    border: none; background: transparent; border-radius: 8px;
+    color: var(--dsw-alias-label-tertiary); font-size: 12px; text-align: left; cursor: pointer;
+  }
+  .sessionOverflowButton:hover { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-secondary); }
+  .emptyState { padding: 24px 12px; text-align: center; font-size: 12px; color: var(--dsw-alias-label-tertiary); }
+</style>
+</head>
+<body>
+<div class="stage"><aside class="sidebar" id="sidebar"></aside></div>
+
+<script>
+  // Minimal stand-in for the host module loader: collect definitions only.
+  window.__loaded = [];
+  window.__ModuleLoader__ = { load(definition) { window.__loaded.push(definition); } };
+</script>
+<script src="../client.js"></script>
+<script>
+(function () {
+  'use strict';
+
+  /* ════════════════════════ test model (host-services look-alike) ════════ */
+  const BASE = 5;
+  const AUTO_MAX = 50;
+
+  const esc = value => String(value).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+  const hasOwn = (object, key) => Object.prototype.hasOwnProperty.call(object, key);
+
+  const ICONS = {
+    search: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>',
+    sliders: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h8M17 7h3M4 17h3M12 17h8"/><circle cx="15" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>',
+    plus: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
+    plusSmall: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
+    arrow: '<svg viewBox="0 0 16 16" width="10" height="10" fill="currentColor"><path d="M6 3.5 11 8l-5 4.5z"/></svg>',
+    folder: '<svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor"><path d="M3.5 6.5a2 2 0 0 1 2-2h4.2l2 2.2h6.8a2 2 0 0 1 2 2v8.8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2V6.5Z"/></svg>',
+  };
+
+  const PAD_IDS = Array.from({ length: 48 }, (_, i) => 'sPad' + (i + 1));
+
+  const WS_DEFS = [
+    { workspaceId: 'wChat', path: '/Users/demo/chat', label: '聊天-通用', sessionIds: ['sCurrent', 'sIdle', 'sDone', ...PAD_IDS, 'sFar'] },
+    { workspaceId: 'wFrontend', path: '/Users/demo/chat/frontend', label: '前端/前端-新核心项目', sessionIds: [] },
+    { workspaceId: 'wCore', path: '/Users/demo/chat/frontend/core', label: 'zsampc-pc-template-newcore', sessionIds: [] },
+    { workspaceId: 'wConsole', path: '/Users/demo/chat/frontend/core/console', label: 'zsamp-cli', sessionIds: ['sDeep', 'sConsoleIdle'] },
+    { workspaceId: 'wSelf', path: '/Users/demo/self', label: 'pikpak-player-native', sessionIds: ['sFoldedRun', 'sFolded2', 'sParent'] },
+    { workspaceId: 'wOther', path: '/Users/demo/other', label: '后端/uvx-mini-mahjong-backend', sessionIds: ['sWaiting', 'sManager', 'sOtherIdle'] },
+    { workspaceId: 'wOtherChild', path: '/Users/demo/other/helper', label: 'mahjong-helper', sessionIds: [] },
+    { workspaceId: 'wQuiet', path: '/Users/demo/quiet', label: '临时实验目录', sessionIds: ['sTarget', 'sQuietIdle'] },
+  ];
+
+  const S = { ids: [], byId: {}, projectionsBySession: {} };
+
+  function addSession(id, title, extra) {
+    S.ids.push(id);
+    S.byId[id] = {
+      id, title, running: false, origin: 'main', retainedBy: { mainView: 0 },
+      ...(extra || {}),
+    };
+  }
+
+  addSession('sCurrent', '替换证书-bian.lckj258', { running: true });
+  addSession('sIdle', '各个服务器');
+  addSession('sDone', 'JAVDB 暗黑风迁移评审');
+  PAD_IDS.forEach((id, i) => addSession(id, '历史会话 ' + (i + 1)));
+  addSession('sFar', '第 52 晚 · 超长水位');
+  addSession('sDeep', 'zsamp-cli 集成任务');
+  addSession('sConsoleIdle', 'zsamp-cli 文档');
+  addSession('sFoldedRun', '折叠组里正在运行的任务', { running: true });
+  addSession('sFolded2', '移动端暗黑风迁移评审');
+  addSession('sParent', '暗黑风迁移父会话');
+  addSession('sWaiting', '等待审批的发布任务', { running: true });
+  addSession('sManager', '多子代理协作任务');
+  addSession('sOtherIdle', 'mahjong-backend 清理');
+  addSession('sTarget', '定位目标会话', { retainedBy: { mainView: 1 } });
+  addSession('sQuietIdle', '空组里的普通会话');
+  addSession('sSubMain', '子代理 · 暗黑风迁移扫描', { origin: 'subagent', parentId: 'sParent' });
+  addSession('sChildA', '子代理 A', { origin: 'subagent', parentId: 'sManager' });
+  addSession('sChildB', '子代理 B', { origin: 'subagent', parentId: 'sManager' });
+
+  S.projectionsBySession = {
+    sParent: { values: { subagentCatalog: [{ id: 'sSubMain' }] } },
+    sManager: { values: { subagentCatalog: [{ id: 'sChildA' }, { id: 'sChildB' }] } },
+  };
+
+  // Session status table: lookup is `status?.running ?? summary.running`.
+  const statusTable = new Map([
+    ['sDeep', { running: true }],
+    ['sWaiting', { running: true, pendingInteraction: { kind: 'approval' } }],
+    ['sChildA', { running: true }],
+    ['sChildB', { running: true }],
+    ['sSubMain', { running: true }],
+  ]);
+
+  const wsSnapshot = { phase: 'ready', items: WS_DEFS.map(w => ({ workspaceId: w.workspaceId, path: w.path, label: w.label, sessionIds: w.sessionIds })) };
+  const listeners = { list: new Set(), workspace: new Set(), status: new Set() };
+
+  const services = {
+    sessions: {
+      list: {
+        getSnapshot: () => S,
+        subscribe(fn) { listeners.list.add(fn); return () => listeners.list.delete(fn); },
+      },
+    },
+    workspaces: {
+      list: {
+        getSnapshot: () => wsSnapshot,
+        subscribe(fn) { listeners.workspace.add(fn); return () => listeners.workspace.delete(fn); },
+      },
+    },
+    'uiSession.sessionStatus': {
+      getSnapshot: () => statusTable,
+      subscribe(fn) { listeners.status.add(fn); return () => listeners.status.delete(fn); },
+    },
+  };
+  const notify = kind => { for (const fn of Array.from(listeners[kind])) fn(); };
+
+  const effectCleanups = [];
+  const ctx = {
+    get(name) { return services[name]; },
+    effect(fn) { const off = fn(); if (typeof off === 'function') effectCleanups.push(off); },
+  };
+
+  /* ════════════════════════ host-quirk clones ════════════════════════════ */
+  const def = window.__loaded.find(item => item.id === 'dsh-session-focus');
+  const plugin = def.factory();
+  plugin.apply(ctx);
+
+  function folderPath(path) {
+    if (!/^[A-Za-z]:[\\/]/.test(path) && !path.startsWith('\\\\') && !path.startsWith('//')) {
+      return path.endsWith('/') ? path.slice(0, -1) : path;
+    }
+    const chunks = path.replace(/\\/g, '/').split('/').filter(Boolean);
+    return (path.startsWith('\\\\') || path.startsWith('//') ? '\\\\' : '') + chunks.join('/');
+  }
+  function owningParentFolder(path, paths) {
+    const root = folderPath(path);
+    let best;
+    for (const candidate of paths) {
+      if (candidate === path) continue;
+      const child = folderPath(candidate);
+      if (root.length > child.length && root !== child && root.startsWith(child + '/')) {
+        if (best === undefined || candidate.length > best.length) best = candidate;
+      }
+    }
+    return best;
+  }
+  const pathToKey = new Map(WS_DEFS.map(w => [w.path, w.workspaceId]));
+  const parents = new Map();
+  const children = new Map();
+  const allPaths = WS_DEFS.map(w => w.path);
+  for (const w of WS_DEFS) {
+    const owner = owningParentFolder(w.path, allPaths);
+    parents.set(w.workspaceId, owner === undefined ? undefined : pathToKey.get(owner));
+  }
+  for (const w of WS_DEFS) {
+    const p = parents.get(w.workspaceId);
+    if (!children.has(p)) children.set(p, []);
+    children.get(p).push(w.workspaceId);
+  }
+  const sessionIdsOf = key => WS_DEFS.find(w => w.workspaceId === key).sessionIds;
+
+  function deriveCurrentId() {
+    let sess = Object.values(S.byId).find(r => r.retainedBy && r.retainedBy.mainView > 0);
+    const seen = new Set();
+    while (sess && (sess.origin === 'subagent' || sess.origin === 'side') && sess.parentId !== undefined && !seen.has(sess.id)) {
+      seen.add(sess.id);
+      sess = S.byId[sess.parentId];
+      if (!sess) break;
+    }
+    return sess ? sess.id : undefined;
+  }
+  function currentGroupKey() {
+    const current = deriveCurrentId();
+    if (current === undefined) return undefined;
+    const owner = WS_DEFS.find(w => w.sessionIds.includes(current));
+    return owner ? owner.workspaceId : '';
+  }
+
+  function statusOf(id) {
+    const s = S.byId[id];
+    const st = statusTable.get(id);
+    const running = st && st.running !== undefined ? st.running === true : !!(s && s.running);
+    const pending = st && st.pendingInteraction ? st.pendingInteraction.kind : undefined;
+    const catalog = (S.projectionsBySession[id] && S.projectionsBySession[id].values && S.projectionsBySession[id].values.subagentCatalog) || [];
+    let subCount = 0;
+    for (const child of catalog) {
+      const cs = statusTable.get(child.id);
+      const cr = cs && cs.running !== undefined ? cs.running === true : !!(S.byId[child.id] && S.byId[child.id].running);
+      if (cr) subCount += 1;
+    }
+    return { running, pending, subCount, completed: !!(st && st.completionUnread), failed: !!(st && st.completionFailed) };
+  }
+  function dotState(id) {
+    const n = statusOf(id);
+    if (n.pending) return 'warning';
+    if (n.running || n.subCount > 0) return 'ongoing';
+    if (n.completed) return n.failed ? 'error' : 'done';
+    return 'idle';
+  }
+
+  function attention(id, current) {
+    const n = statusOf(id);
+    return id === current || n.running || n.subCount > 0 || n.pending !== undefined || n.completed;
+  }
+  function requiredWatermark(all, current) {
+    let required = 0;
+    all.forEach((id, index) => {
+      if (index + 1 <= AUTO_MAX && attention(id, current)) required = index + 1;
+    });
+    return required;
+  }
+  function visibleRows(all, watermark) {
+    return all.slice(0, Math.max(0, Math.min(all.length, watermark)));
+  }
+
+  /* ════════════════════════ UI state ════════════════════════════════════ */
+  const expansion = Object.create(null);
+  const watermarks = new Map();
+  let query = '';
+  let searchExpanded = false;
+  let viewMenuOpen = false;
+  let rail = false;
+  let overflowClicks = 0;
+
+  function isExpanded(key) {
+    if (hasOwn(expansion, key)) return expansion[key];
+    if ((children.get(key) || []).length > 0) return true;
+    return key === currentGroupKey();
+  }
+
+  const sidebar = document.getElementById('sidebar');
+
+  function headerHtml() {
+    if (rail) {
+      return `<header data-sidebar-workspace-header class="sectionHeader"><div class="headerActions rail"><button type="button" class="iconButton" aria-label="展开侧边栏">${ICONS.sliders}</button></div></header>`;
+    }
+    return `<header data-sidebar-workspace-header class="sectionHeader">
+      <span class="sectionLabel">工作区</span>
+      <div class="searchSlot${searchExpanded ? ' open' : ''}">
+        <div class="search${searchExpanded ? ' searchOpen' : ''}">
+          <span class="tooltipAnchor"><button type="button" class="iconButton searchToggle" aria-expanded="${searchExpanded}" aria-label="搜索会话">${ICONS.search}</button></span>
+          <input class="searchInput" type="search" placeholder="搜索会话" value="${esc(query)}" />
+        </div>
+      </div>
+      <div class="headerActions">
+        <button type="button" class="iconButton viewOptions" aria-haspopup="menu" aria-expanded="${viewMenuOpen}" aria-label="视图选项">${ICONS.sliders}</button>
+        <button type="button" class="iconButton" aria-label="添加工作区">${ICONS.plus}</button>
+      </div>
+    </header>`;
+  }
+
+  function trailingHtml(id) {
+    const n = statusOf(id);
+    if (n.pending) return '<span class="trailing">待处理</span>';
+    if (n.completed) return '<span class="trailing">未读</span>';
+    if (n.subCount > 0) return '<span class="trailing">+' + n.subCount + '</span>';
+    if (n.running) return '<span class="trailing">刚刚</span>';
+    return '<span class="trailing">1 小时</span>';
+  }
+
+  function rowHtml(id, indentVar, extraClass) {
+    const selected = id === deriveCurrentId();
+    const dot = `<span class="dot" data-state="${dotState(id)}" aria-hidden="true"></span>`;
+    return `<div class="sessionRow ${extraClass || ''}${selected ? ' selected' : ''}" role="treeitem" aria-selected="${selected}" data-row-key="session:${esc(id)}" style="${indentVar}">
+      <span class="slot">${dot}</span>
+      <span class="title">${esc(S.byId[id].title)}</span>
+      ${trailingHtml(id)}
+    </div>`;
+  }
+
+  function searchRowHtml(id) {
+    const selected = id === deriveCurrentId();
+    const dot = `<span class="dot" data-state="${dotState(id)}" aria-hidden="true"></span>`;
+    return `<div class="sessionRow searchResultRow${selected ? ' selected' : ''}" role="treeitem" aria-selected="${selected}">
+      <span class="searchResultHeading"><span class="slot">${dot}</span><span class="title">${esc(S.byId[id].title)}</span></span>
+    </div>`;
+  }
+
+  function projectRowHtml(key, depth, expanded) {
+    const group = WS_DEFS.find(w => w.workspaceId === key);
+    const currentSet = new Set();
+    let cursor = currentGroupKey();
+    while (cursor !== undefined && cursor !== '') {
+      currentSet.add(cursor);
+      cursor = parents.get(cursor);
+    }
+    const active = currentSet.has(key) ? ' folderActive' : '';
+    return `<div class="projectRow${active}" role="treeitem" aria-expanded="${expanded}" aria-selected="false" data-row-key="workspace:${esc(key)}">
+      <span class="slot chevron"><span class="arrow">${ICONS.arrow}</span></span>
+      <span class="slot folder">${ICONS.folder}</span>
+      <span class="projectText"><span class="title">${esc(group.label)}</span></span>
+      <span class="rowActions"><span class="iconButton plusButton" aria-hidden="true">${ICONS.plusSmall}</span></span>
+    </div>`;
+  }
+
+  function renderGroupHtml(key, depth) {
+    const expanded = isExpanded(key);
+    const all = sessionIdsOf(key);
+    const current = deriveCurrentId();
+    const indentVar = `--dsh-workspace-indent:${depth * 12}px`;
+
+    const required = requiredWatermark(all, current);
+    let stored = watermarks.get(key) ?? BASE;
+    if (required > stored) { stored = required; watermarks.set(key, stored); }
+    const baseline = Math.max(BASE, required);
+
+    const visible = expanded ? visibleRows(all, stored) : [];
+    const hiddenCount = all.length - visible.length;
+    const sessionsExpanded = visible.length === all.length;
+    const showOverflow = expanded && all.length > baseline;
+
+    const kids = (children.get(key) || []).map(child => renderGroupHtml(child, depth + 1)).join('');
+    const sessions = visible.map(id => rowHtml(id, indentVar)).join('');
+    const overflow = showOverflow
+      ? `<button type="button" class="sessionOverflowButton" data-row-key="overflow:${esc(key)}" aria-expanded="${sessionsExpanded}">${sessionsExpanded ? '收起' : '展开其余 ' + hiddenCount + ' 个会话'}</button>`
+      : '';
+
+    return `<div class="groupSection" style="${indentVar}">
+      ${projectRowHtml(key, depth, expanded)}
+      ${expanded && kids ? `<div role="group">${kids}</div>` : ''}
+      <div role="group">${sessions}</div>
+      ${overflow}
+    </div>`;
+  }
+
+  function treeHtml() {
+    const roots = (children.get(undefined) || []).map(key => renderGroupHtml(key, 0)).join('');
+    return `<div class="list" role="tree" aria-label="会话">${roots}</div>`;
+  }
+
+  function searchResultsHtml() {
+    const q = query.trim().toLowerCase();
+    const ids = S.ids.filter(id => (S.byId[id].title || '').toLowerCase().includes(q)).slice(0, 20);
+    const inner = ids.length ? ids.map(searchRowHtml).join('') : '<div class="emptyState">没有匹配的会话</div>';
+    return `<div class="list" role="tree" aria-label="搜索结果">${inner}</div>`;
+  }
+
+  function renderAll() {
+    const showingSearch = searchExpanded && query !== '';
+    sidebar.className = 'sidebar' + (searchExpanded ? ' searchOn' : '');
+    sidebar.innerHTML = headerHtml() + `<div data-sidebar-list-area>${showingSearch ? searchResultsHtml() : treeHtml()}</div>`;
+    if (showingSearch) {
+      const input = sidebar.querySelector('input.searchInput');
+      if (input) { try { input.focus(); input.setSelectionRange(input.value.length, input.value.length); } catch (e) { /* noop */ } }
+    }
+  }
+
+  /* ════════════════════════ host-like event handlers ════════════════════ */
+  sidebar.addEventListener('click', event => {
+    const target = event.target.closest('button, [role="treeitem"]');
+    if (!target || !sidebar.contains(target)) return;
+    if (target.closest('[data-dsh-sf-locate-btn]')) return;
+    if (target.matches('button.searchToggle')) {
+      searchExpanded = !searchExpanded;
+      if (!searchExpanded) query = '';
+      renderAll();
+      return;
+    }
+    if (target.matches('button.viewOptions')) {
+      viewMenuOpen = !viewMenuOpen;
+      renderAll();
+      return;
+    }
+    if (target.matches('button.sessionOverflowButton')) {
+      const key = (target.getAttribute('data-row-key') || '').slice('overflow:'.length);
+      overflowClicks += 1;
+      const all = sessionIdsOf(key);
+      const stored = watermarks.get(key) ?? BASE;
+      const visible = visibleRows(all, stored);
+      const hidden = all.length - visible.length;
+      if (hidden === 0) watermarks.delete(key);
+      else if (hidden <= BASE) watermarks.set(key, Infinity);
+      else watermarks.set(key, stored + BASE);
+      renderAll();
+      return;
+    }
+    const rowKey = target.getAttribute('data-row-key');
+    if (rowKey && rowKey.startsWith('workspace:')) {
+      const key = rowKey.slice('workspace:'.length);
+      expansion[key] = !isExpanded(key);
+      renderAll();
+    }
+  });
+
+  sidebar.addEventListener('input', event => {
+    const target = event.target;
+    if (target && target.matches('input.searchInput')) { query = target.value; renderAll(); }
+  });
+
+  sidebar.addEventListener('keydown', event => {
+    const target = event.target;
+    if (target && target.matches('input.searchInput') && event.key === 'Escape') {
+      event.preventDefault();
+      query = '';
+      searchExpanded = false;
+      renderAll();
+    }
+  });
+
+  function switchCurrent(id) {
+    for (const row of Object.values(S.byId)) {
+      if (row.retainedBy && row.retainedBy.mainView > 0) row.retainedBy = { ...row.retainedBy, mainView: 0 };
+    }
+    if (id !== undefined && S.byId[id]) S.byId[id].retainedBy = { ...(S.byId[id].retainedBy || {}), mainView: 1 };
+    notify('list');
+  }
+
+  /* ════════════════════════ DOM helpers ═════════════════════════════════ */
+  const raf = () => new Promise(resolve => requestAnimationFrame(resolve));
+  async function frames(n) { for (let i = 0; i < n; i += 1) await raf(); }
+  const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+  async function settle(ms) { await frames(3); if (ms) await sleep(ms); }
+
+  async function waitFor(fn, timeout, intervalMs) {
+    const t0 = performance.now();
+    for (;;) {
+      const value = fn();
+      if (value) return value;
+      if (performance.now() - t0 >= (timeout || 3000)) return null;
+      if (intervalMs) await sleep(intervalMs); else await raf();
+    }
+  }
+
+  const q = sel => document.querySelector(sel);
+  const qa = sel => Array.from(document.querySelectorAll(sel));
+  const row = key => q('[data-sidebar-list-area] [data-row-key="' + key + '"]');
+  const locateButton = () => q('[data-dsh-sf-locate-btn]');
+  const listArea = () => q('[data-sidebar-list-area]');
+  const located = () => q('[data-sidebar-list-area] [data-dsh-sf-located="1"]');
+
+  function rowVisible(el) {
+    if (!el) return false;
+    const area = listArea();
+    if (!area) return false;
+    const r = el.getBoundingClientRect();
+    const a = area.getBoundingClientRect();
+    return r.top >= a.top - 1 && r.bottom <= a.bottom + 1;
+  }
+
+  async function waitLocatedClear() {
+    await waitFor(() => !located(), 3600);
+  }
+
+  /* ════════════════════════ stages ══════════════════════════════════════ */
+  let results = [];
+  function check(name, condition, detail) {
+    results.push({ name, ok: !!condition, detail: detail === undefined || detail === null ? '' : String(detail) });
+  }
+  const attr = (el, name) => (el ? el.getAttribute(name) : null);
+
+  const stages = [
+    {
+      name: 'initial',
+      async fn() {
+        renderAll();
+        await settle();
+        const btn = locateButton();
+        check('按钮已注入工作区标题栏', !!btn && btn.parentElement && btn.parentElement.matches('[data-sidebar-workspace-header]'));
+        const slot = sidebar.querySelector('.searchSlot');
+        check('按钮紧邻搜索控件左侧', !!btn && btn.nextElementSibling === slot);
+        check('按钮 aria-label 为「定位当前会话」', attr(btn, 'aria-label') === '定位当前会话', attr(btn, 'aria-label'));
+        check('有当前会话时按钮可用', !!btn && btn.disabled === false);
+        const cs = btn ? getComputedStyle(btn) : null;
+        check('按钮可见（display 非 none）', !!cs && cs.display !== 'none' && cs.display !== '' && cs.visibility !== 'hidden', cs && cs.display);
+        check('按钮带有进行中会话的呼吸标记', attr(btn, 'data-dsh-sf-active') === '1', attr(btn, 'data-dsh-sf-active'));
+        // header spacing: button hugs the search icon with a small, bounded gap
+        const btnRect = btn ? btn.getBoundingClientRect() : null;
+        const toggle = sidebar.querySelector('button.searchToggle');
+        const toggleRect = toggle ? toggle.getBoundingClientRect() : null;
+        const headerGap = btnRect && toggleRect ? Math.round(toggleRect.left - btnRect.right) : -1;
+        check('定位按钮与搜索图标之间留有 4–12px 的间隙（不贴死、不被 auto margin 顶到远处）', headerGap >= 4 && headerGap <= 12, 'gap=' + headerGap);
+        const slotCs = slot ? getComputedStyle(slot) : null;
+        check('搜索槽的 margin-left 已被接管为 0', !!slotCs && slotCs.marginLeft === '0px', slotCs && slotCs.marginLeft);
+        // lit blocks keep a visual gap
+        const runEl = row('session:sCurrent');
+        const runCs = runEl ? getComputedStyle(runEl) : null;
+        const ancEl = row('workspace:wConsole');
+        const ancCs = ancEl ? getComputedStyle(ancEl) : null;
+        check('运行行高亮块上下各内缩 2px（与相邻高亮留有间隙）', !!runCs && runCs.borderTopWidth === '2px' && runCs.borderBottomWidth === '2px', runCs && (runCs.borderTopWidth + '/' + runCs.borderBottomWidth));
+        check('运行行高亮背景按 padding-box 裁剪', !!runCs && runCs.backgroundClip === 'padding-box', runCs && runCs.backgroundClip);
+        check('祖先高亮块同样上下内缩 2px', !!ancCs && ancCs.borderTopWidth === '2px' && ancCs.borderBottomWidth === '2px', ancCs && (ancCs.borderTopWidth + '/' + ancCs.borderBottomWidth));
+        check('高亮内缩没有撑高行（行高仍为 32px）', !!runEl && Math.round(runEl.getBoundingClientRect().height) === 32 && !!ancEl && Math.round(ancEl.getBoundingClientRect().height) === 32, runEl && runEl.getBoundingClientRect().height);
+        check('空闲行不受内缩规则影响', !!row('session:sIdle') && getComputedStyle(row('session:sIdle')).borderTopWidth === '0px', row('session:sIdle') && getComputedStyle(row('session:sIdle')).borderTopWidth);
+
+        // running rows
+        check('运行中会话 sCurrent 行高亮', attr(row('session:sCurrent'), 'data-dsh-sf-run') === '1');
+        check('状态表覆盖 summary 的 sDeep 也计入运行（在折叠组内推导祖先）', attr(row('workspace:wConsole'), 'data-dsh-sf-ancestor') === '1');
+        check('子代理运行父会话 sManager 行高亮', attr(row('session:sManager'), 'data-dsh-sf-run') === '1');
+        check('sManager 主状态点为 ongoing', row('session:sManager') && !!row('session:sManager').querySelector('[data-state="ongoing"]'));
+        check('等待审批但 running 的 sWaiting 行高亮', attr(row('session:sWaiting'), 'data-dsh-sf-run') === '1');
+        check('sWaiting 主状态点为宿主 warning', row('session:sWaiting') && !!row('session:sWaiting').querySelector('[data-state="warning"]'));
+        check('空闲会话 sIdle 不高亮', !!row('session:sIdle') && !row('session:sIdle').hasAttribute('data-dsh-sf-run'));
+        check('当前选中但空闲的 sTarget 不高亮', !!row('session:sTarget') && !row('session:sTarget').hasAttribute('data-dsh-sf-run') && attr(row('session:sTarget'), 'aria-selected') === 'true');
+
+        // folded group + ancestors
+        check('折叠组 wSelf 的行高亮（内容未挂载）', attr(row('workspace:wSelf'), 'data-dsh-sf-ancestor') === '1');
+        check('折叠组内 running 会话行未挂载（宿主行为）', !row('session:sFoldedRun'));
+        check('折叠组 wConsole 自身 depth=1', attr(row('workspace:wConsole'), 'data-dsh-sf-depth') === '1', 'actual=' + attr(row('workspace:wConsole'), 'data-dsh-sf-depth') + ' anc=' + attr(row('workspace:wConsole'), 'data-dsh-sf-ancestor'));
+        check('父级 wCore depth=2', attr(row('workspace:wCore'), 'data-dsh-sf-depth') === '2', 'actual=' + attr(row('workspace:wCore'), 'data-dsh-sf-depth') + ' anc=' + attr(row('workspace:wCore'), 'data-dsh-sf-ancestor'));
+        check('祖父级 wFrontend depth=3', attr(row('workspace:wFrontend'), 'data-dsh-sf-depth') === '3', 'actual=' + attr(row('workspace:wFrontend'), 'data-dsh-sf-depth') + ' anc=' + attr(row('workspace:wFrontend'), 'data-dsh-sf-ancestor'));
+        check('wChat 由本组运行会话给出 depth=1（取最小层级）', attr(row('workspace:wChat'), 'data-dsh-sf-depth') === '1');
+        check('wConsole 的祖先 wOther 与本链无关、仅自己成组 depth=1', attr(row('workspace:wOther'), 'data-dsh-sf-depth') === '1');
+        check('无运行会话的 wQuiet 无祖先高亮', !!row('workspace:wQuiet') && !row('workspace:wQuiet').hasAttribute('data-dsh-sf-ancestor'));
+        check('空子组 wOtherChild 无高亮', !!row('workspace:wOtherChild') && !row('workspace:wOtherChild').hasAttribute('data-dsh-sf-ancestor'));
+        check('只有 Workspace 行带祖先标记', qa('[data-dsh-sf-ancestor]').every(el => (attr(el, 'data-row-key') || '').startsWith('workspace:')));
+        const runningKeys = qa('[data-dsh-sf-run="1"]').map(el => attr(el, 'data-row-key')).sort();
+        check('RUN 行集合恰为 sCurrent/sManager/sWaiting', JSON.stringify(runningKeys) === JSON.stringify(['session:sCurrent', 'session:sManager', 'session:sWaiting']), runningKeys.join(','));
+        return { runningKeys };
+      },
+    },
+    {
+      name: 'locate-basic',
+      async fn() {
+        await waitLocatedClear();
+        renderAll();
+        await settle();
+        const scrollBefore = listArea().scrollTop;
+        locateButton().click();
+        const target = await waitFor(() => located(), 3000, 16);
+        check('点击后出现定位高亮', !!target);
+        check('定位目标是当前选中会话 session:sTarget', target && attr(target, 'data-row-key') === 'session:sTarget', target && attr(target, 'data-row-key'));
+        const outline = target ? getComputedStyle(target).outlineStyle : '';
+        check('定位高亮带 outline', outline === 'solid', outline);
+        const visible = target ? await waitFor(() => rowVisible(target), 1600, 30) : null;
+        check('目标行滚入左侧列表可视区', !!visible);
+        check('列表确实发生了滚动', listArea().scrollTop > 5, 'scrollTop=' + listArea().scrollTop);
+        return { scrollBefore, scrollAfter: listArea().scrollTop };
+      },
+    },
+    {
+      name: 'locate-collapsed',
+      async fn() {
+        await waitLocatedClear();
+        // The user folds the group that holds the current session.
+        row('workspace:wQuiet').click();
+        await settle();
+        check('折叠后当前会话行不存在（真实 group.sessions=[] 行为）', !row('session:sTarget'));
+        check('wQuiet aria-expanded=false', attr(row('workspace:wQuiet'), 'aria-expanded') === 'false');
+        locateButton().click();
+        const target = await waitFor(() => located(), 3000, 16);
+        check('点击定位后展开折叠的当前组', attr(row('workspace:wQuiet'), 'aria-expanded') === 'true');
+        check('展开后定位到 session:sTarget', target && attr(target, 'data-row-key') === 'session:sTarget', target && attr(target, 'data-row-key'));
+        const visible = target ? await waitFor(() => rowVisible(target), 1600, 30) : null;
+        check('折叠组中的当前会话被滚入视野', !!visible);
+        return {};
+      },
+    },
+    {
+      name: 'search-running',
+      async fn() {
+        await waitLocatedClear();
+        sidebar.querySelector('button.searchToggle').click();
+        await settle();
+        const input = sidebar.querySelector('input.searchInput');
+        input.value = '运行';
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        await settle();
+        const rows = qa('.searchResultRow');
+        check('搜索展开并渲染搜索结果', attr(sidebar.querySelector('button.searchToggle'), 'aria-expanded') === 'true' && rows.length === 1, 'rows=' + rows.length);
+        check('折叠组中的运行会话也能作为搜索结果行挂载', rows.length === 1 && !!rows[0].querySelector('[data-state="ongoing"]'));
+        check('搜索行按 ongoing 标记高亮', rows.length === 1 && attr(rows[0], 'data-dsh-sf-run') === '1', rows[0] && attr(rows[0], 'data-dsh-sf-run'));
+        check('搜索行没有 data-row-key（宿主不提供稳定 key）', rows.length === 1 && !rows[0].hasAttribute('data-row-key'));
+        const btn = locateButton();
+        const cs = btn ? getComputedStyle(btn) : null;
+        check('搜索展开期间定位按钮被隐藏', !cs || cs.display === 'none', cs && cs.display);
+        return {};
+      },
+    },
+    {
+      name: 'search-locate',
+      async fn() {
+        const input = sidebar.querySelector('input.searchInput');
+        input.value = '定位目标';
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        await settle();
+        check('搜索目标为「定位目标会话」一条结果', qa('.searchResultRow').length === 1);
+        locateButton().click();
+        const target = await waitFor(() => located(), 5000, 16);
+        check('搜索态点击定位能回到树并定位当前会话', !!target && attr(target, 'data-row-key') === 'session:sTarget', target && attr(target, 'data-row-key'));
+        check('定位后搜索已收起', attr(sidebar.querySelector('button.searchToggle'), 'aria-expanded') === 'false');
+        check('定位后搜索关键词已清空', sidebar.querySelector('input.searchInput').value === '');
+        check('定位后重新渲染了树行', !!row('session:sTarget') && qa('.searchResultRow').length === 0);
+        return {};
+      },
+    },
+    {
+      name: 'view-menu-decoy',
+      async fn() {
+        await waitLocatedClear();
+        renderAll();
+        await settle();
+        const decoy = () => sidebar.querySelector('.headerActions button.viewOptions');
+        decoy().click();
+        await settle(120);
+        check('宿主视图菜单按钮 aria-expanded=true', attr(decoy(), 'aria-expanded') === 'true');
+        const btn = locateButton();
+        const cs = btn ? getComputedStyle(btn) : null;
+        check('视图菜单展开不会误隐藏定位按钮', !!cs && cs.display !== 'none', cs && cs.display);
+        btn.click();
+        const target = await waitFor(() => located(), 4000, 16);
+        check('视图菜单展开时定位仍成功', !!target && attr(target, 'data-row-key') === 'session:sTarget', target && attr(target, 'data-row-key'));
+        await settle(80);
+        check('定位过程没有误点宿主视图菜单按钮', attr(decoy(), 'aria-expanded') === 'true', attr(decoy(), 'aria-expanded'));
+        decoy().click();
+        await settle(80);
+        check('关闭视图菜单后定位按钮仍可见', getComputedStyle(locateButton()).display !== 'none');
+        return {};
+      },
+    },
+    {
+      name: 'overflow-ready',
+      async fn() {
+        await waitLocatedClear();
+        switchCurrent('sFar');
+        expansion.wChat = true;
+        renderAll();
+        await settle(60);
+        check('current=sFar 属于 wChat 第 52 位（> AUTO_MAX）', WS_DEFS[0].sessionIds.indexOf('sFar') + 1 === 52);
+        check('sFar 行在水位线之外未挂载', !row('session:sFar'));
+        const overflow = row('overflow:wChat');
+        check('宿主渲染 overflow 提示按钮', !!overflow && overflow.tagName === 'BUTTON');
+        check('overflow aria-expanded=false（未全部显示）', attr(overflow, 'aria-expanded') === 'false');
+        const chatRows = qa('[data-sidebar-list-area] [data-row-key^="session:"]').filter(el => WS_DEFS[0].sessionIds.includes((attr(el, 'data-row-key') || '').slice('session:'.length)));
+        check('wChat 只挂载 BASE=5 条会话行', chatRows.length === 5, 'wChat rows=' + chatRows.length);
+        overflowClicks = 0;
+        return {};
+      },
+    },
+    {
+      name: 'overflow-locate',
+      async fn() {
+        locateButton().click();
+        const target = await waitFor(() => located(), 9000, 16);
+        check('多次点开 overflow 后定位到 sFar', !!target && attr(target, 'data-row-key') === 'session:sFar', target && attr(target, 'data-row-key'));
+        check('overflow 被逐档点开（每次 +5，至 Infinity）', overflowClicks >= 9, 'overflowClicks=' + overflowClicks);
+        check('定位完成后 sFar 行挂载', !!row('session:sFar'));
+        check('overflow aria-expanded=true（全部显示）', attr(row('overflow:wChat'), 'aria-expanded') === 'true', attr(row('overflow:wChat'), 'aria-expanded'));
+        const visible = target ? await waitFor(() => rowVisible(target), 1600, 30) : null;
+        check('sFar 滚入可视区', !!visible);
+        check('长时间列表下发生了长距离滚动', listArea().scrollTop > 200, 'scrollTop=' + listArea().scrollTop);
+        return { overflowClicks };
+      },
+    },
+    {
+      name: 'dynamic',
+      async fn() {
+        await waitLocatedClear();
+        statusTable.set('sFoldedRun', { running: false });
+        statusTable.set('sDeep', { running: false });
+        statusTable.set('sCurrent', { running: false });
+        statusTable.set('sChildA', { running: false });
+        statusTable.set('sChildB', { running: false });
+        statusTable.set('sManager', { running: false });
+        statusTable.get('sWaiting').running = false;
+        statusTable.set('sSubMain', { running: false });
+        notify('status');
+        renderAll();
+        await settle(80);
+        check('全部运行结束后无 RUN 行', qa('[data-dsh-sf-run="1"]').length === 0, 'run=' + qa('[data-dsh-sf-run="1"]').length);
+        check('全部运行结束后无 ANC 行', qa('[data-dsh-sf-ancestor="1"]').length === 0, 'anc=' + qa('[data-dsh-sf-ancestor="1"]').length + ' ' + qa('[data-dsh-sf-ancestor="1"]').map(el => attr(el, 'data-row-key')).join(','));
+        check('sWaiting 仍是宿主 warning（待审批）但已不高亮', !!row('session:sWaiting') && !!row('session:sWaiting').querySelector('[data-state="warning"]') && !row('session:sWaiting').hasAttribute('data-dsh-sf-run'));
+        check('按钮呼吸标记转为 0', attr(locateButton(), 'data-dsh-sf-active') === '0');
+        statusTable.set('sIdle', { running: true });
+        notify('status');
+        renderAll();
+        await settle(80);
+        check('空闲会话 sIdle 在状态表变为 running 后高亮（覆盖 summary=false）', attr(row('session:sIdle'), 'data-dsh-sf-run') === '1');
+        check('wChat 因 sIdle 重新成为运行祖先 depth=1', attr(row('workspace:wChat'), 'data-dsh-sf-ancestor') === '1' && attr(row('workspace:wChat'), 'data-dsh-sf-depth') === '1');
+        check('按钮呼吸标记恢复为 1', attr(locateButton(), 'data-dsh-sf-active') === '1');
+        return {};
+      },
+    },
+    {
+      name: 'subagent-current',
+      async fn() {
+        statusTable.set('sSubMain', { running: true });
+        notify('status');
+        switchCurrent('sSubMain');
+        expansion.wSelf = false; // user folded the group that owns the resolved parent
+        renderAll();
+        await settle(80);
+        check('当前主视图会话解析并上溯为 sParent（折叠组内未挂载）', !row('session:sParent'));
+        check('wSelf 仍可为折叠的当前组给出祖先高亮', attr(row('workspace:wSelf'), 'data-dsh-sf-ancestor') === '1');
+        locateButton().click();
+        const target = await waitFor(() => located(), 5000, 16);
+        check('点击定位展开 wSelf 并定位到上溯后的 sParent 行', !!target && attr(target, 'data-row-key') === 'session:sParent', target && attr(target, 'data-row-key'));
+        check('sParent 行因运行子代理而高亮', attr(row('session:sParent'), 'data-dsh-sf-run') === '1');
+        check('sParent 主状态点为 ongoing', row('session:sParent') && !!row('session:sParent').querySelector('[data-state="ongoing"]'));
+        return {};
+      },
+    },
+    {
+      name: 'rail',
+      async fn() {
+        await waitLocatedClear();
+        rail = true;
+        renderAll();
+        await settle(80);
+        check('收起侧栏（无搜索控件）时按钮被移除', locateButton() === null);
+        rail = false;
+        renderAll();
+        await settle(80);
+        const btn = locateButton();
+        check('恢复宽侧栏后按钮重新插入到搜索控件之前', !!btn && btn.nextElementSibling === sidebar.querySelector('.searchSlot'));
+        check('按钮引用复用且监听器仍有效', attr(btn, 'aria-label') === '定位当前会话');
+        return {};
+      },
+    },
+    {
+      name: 'cleanup',
+      async fn() {
+        while (effectCleanups.length) { const off = effectCleanups.pop(); off(); }
+        await sleep(40);
+        check('卸载后插件样式已移除', !q('style[data-dsh-sf-style]'));
+        check('卸载后按钮已移除', !locateButton());
+        check('卸载后无 RUN/ANC/DEPTH/LOCATED 残留', qa('[data-dsh-sf-run],[data-dsh-sf-ancestor],[data-dsh-sf-depth],[data-dsh-sf-located]').length === 0);
+        return {};
+      },
+    },
+  ];
+
+  window.__stages = stages.map(s => ({ name: s.name }));
+  window.__runStage = async index => {
+    results = [];
+    const stage = stages[index];
+    if (!stage) return { error: 'no such stage' };
+    try {
+      const info = (await stage.fn()) || {};
+      return { name: stage.name, results: results.slice(), info };
+    } catch (error) {
+      return { name: stage.name, results: results.slice(), error: String(error && error.stack ? error.stack : error) };
+    }
+  };
+  window.__uninstall = () => { while (effectCleanups.length) effectCleanups.pop()(); };
+})();
+</script>
+</body>
+</html>

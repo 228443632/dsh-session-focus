@@ -1,0 +1,57 @@
+{
+  "name": "dsh-session-focus",
+  "version": "0.1.0",
+  "description": "Highlight running sessions and their ancestor workspaces, and jump back to the current session from the sidebar header.",
+  "license": "MIT",
+  "author": "bianpengfei",
+  "homepage": "https://github.com/228443632/dsh-session-focus#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/228443632/dsh-session-focus.git"
+  },
+  "bugs": {
+    "url": "https://github.com/228443632/dsh-session-focus/issues"
+  },
+  "keywords": [
+    "deepseek-harness",
+    "dsh-plugin",
+    "dsh-bundle",
+    "sidebar",
+    "session",
+    "focus"
+  ],
+  "type": "module",
+  "engines": {
+    "dsh": "^0.3.0-rc.4"
+  },
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "docs",
+    "icon.svg",
+    "README.md",
+    "LICENSE"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-session",
+        "@deepseek-ai/dsh-client-ui-session-status",
+        "@deepseek-ai/dsh-client-ui-workspace"
+      ]
+    }
+  }
+}
