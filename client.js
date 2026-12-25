@@ -113,9 +113,63 @@ window.__ModuleLoader__.load({
    row and its lit ancestors keep a visible gap instead of fusing into one slab. */
 [data-sidebar-list-area] [${RUN_ATTR}="1"],
 [data-sidebar-list-area] [data-row-key^="workspace:"][${ANC_ATTR}="1"],
+[data-sidebar-list-area] [data-row-key^="session:"][aria-selected="true"],
 [data-sidebar-list-area] [${LOCATED_ATTR}="1"] {
   border-block: 2px solid transparent;
   background-clip: padding-box;
+}
+
+/* ── Selected session row ──────────────────────────────────────────────── */
+/* Only the session row that carries aria-selected="true" gets the flowing
+   2px border. The ring is a masked pseudo-element so the row itself keeps its
+   32px box; the right-edge bar stays exclusive to running sessions. */
+@property --dsh-sf-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+@keyframes dsh-sf-flow {
+  to { --dsh-sf-angle: 360deg; }
+}
+[data-sidebar-list-area] [data-row-key^="session:"][aria-selected="true"] {
+  --dsh-sf-accent: var(--dsw-alias-state-business-primary, #4d6bfe);
+  position: relative;
+  z-index: 1;
+  background-color: rgba(77, 107, 254, 0.07);
+  background-color: color-mix(in srgb, var(--dsh-sf-accent) 7%, transparent);
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--dsh-sf-accent) 16%, transparent),
+    0 0 12px color-mix(in srgb, var(--dsh-sf-accent) 26%, transparent);
+  font-weight: 600;
+}
+[data-sidebar-list-area] [data-row-key^="session:"][aria-selected="true"]::after {
+  content: "";
+  position: absolute;
+  inset: -2px;
+  padding: 2px;
+  border-radius: inherit;
+  pointer-events: none;
+  background: conic-gradient(
+    from var(--dsh-sf-angle),
+    color-mix(in srgb, var(--dsh-sf-accent) 50%, transparent) 0deg,
+    color-mix(in srgb, var(--dsh-sf-accent) 50%, transparent) 150deg,
+    #6d8cff 190deg,
+    #9fb8ff 222deg,
+    #fff 248deg,
+    #fff 266deg,
+    #9fb8ff 292deg,
+    #6d8cff 324deg,
+    color-mix(in srgb, var(--dsh-sf-accent) 50%, transparent) 360deg
+  );
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  filter:
+    drop-shadow(0 0 1.5px rgba(255, 255, 255, 1))
+    drop-shadow(0 0 4px color-mix(in srgb, var(--dsh-sf-accent) 85%, transparent))
+    drop-shadow(0 0 9px color-mix(in srgb, #8fb0ff 55%, transparent));
+  animation: dsh-sf-flow 2.6s linear infinite;
 }
 
 /* ── Running session rows ──────────────────────────────────────────────── */
@@ -132,7 +186,11 @@ window.__ModuleLoader__.load({
 }
 [data-sidebar-list-area] [${RUN_ATTR}="1"][aria-selected="true"] {
   background-color: rgba(77, 107, 254, 0.14);
-  background-color: color-mix(in srgb, var(--dsh-sf-accent) 16%, transparent);
+  background-color: color-mix(in srgb, var(--dsh-sf-accent) 14%, transparent);
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--dsh-sf-accent) 16%, transparent),
+    0 0 12px color-mix(in srgb, var(--dsh-sf-accent) 26%, transparent),
+    inset -3px 0 0 0 var(--dsh-sf-accent);
 }
 [data-sidebar-list-area] [${RUN_ATTR}="1"] > span:first-child [data-state="ongoing"] {
   filter: drop-shadow(0 0 3px color-mix(in srgb, var(--dsh-sf-accent) 55%, transparent));
@@ -183,6 +241,10 @@ window.__ModuleLoader__.load({
   [${BTN_ATTR}] { transition: none; }
   [${BTN_ATTR}][data-dsh-sf-active="1"] .dsh-sf-locate-core { animation: none; }
   [data-sidebar-list-area] [${RUN_ATTR}="1"] > span:first-child [data-state="ongoing"] { animation: none; }
+  [data-sidebar-list-area] [data-row-key^="session:"][aria-selected="true"]::after {
+    animation: none;
+    --dsh-sf-angle: 34deg;
+  }
   [data-sidebar-list-area] [${LOCATED_ATTR}="1"] { animation: none; }
 }
 `;

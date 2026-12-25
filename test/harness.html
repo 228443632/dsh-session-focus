@@ -75,7 +75,7 @@
   .projectRow:hover .rowActions { opacity: 1; }
   .projectRow .rowActions .iconButton { width: 22px; height: 22px; }
   .sessionRow {
-    height: 32px; display: flex; align-items: center; gap: 4px; border-radius: 8px;
+    height: 32px; display: flex; align-items: center; gap: 4px; border-radius: 12px;
     box-sizing: border-box; background-clip: padding-box;
     padding-inline: calc(8px + var(--dsh-workspace-indent, 0px)); cursor: pointer; font-size: 13px;
   }
@@ -604,6 +604,71 @@
         const runningKeys = qa('[data-dsh-sf-run="1"]').map(el => attr(el, 'data-row-key')).sort();
         check('RUN 行集合恰为 sCurrent/sManager/sWaiting', JSON.stringify(runningKeys) === JSON.stringify(['session:sCurrent', 'session:sManager', 'session:sWaiting']), runningKeys.join(','));
         return { runningKeys };
+      },
+    },
+    {
+      name: 'selected-flow',
+      async fn() {
+        renderAll();
+        await settle();
+        const idle = row('session:sTarget');
+        const run = row('session:sCurrent');
+        const plain = row('session:sIdle');
+        const dir = row('workspace:wConsole');
+        const csIdle = getComputedStyle(idle);
+        const afterIdle = getComputedStyle(idle, '::after');
+        const csRunOnly = getComputedStyle(run);
+        const afterRunOnly = getComputedStyle(run, '::after');
+        const runOnlyBg = csRunOnly.backgroundColor;
+
+        check('选中空闲会话 sTarget 获得选中底色与外发光', attr(idle, 'aria-selected') === 'true'
+          && csIdle.backgroundColor !== 'rgba(0, 0, 0, 0)' && csIdle.backgroundColor !== 'rgb(233, 235, 240)'
+          && csIdle.boxShadow !== 'none' && csIdle.boxShadow.includes('12px'), csIdle.backgroundColor + ' / ' + csIdle.boxShadow);
+        check('选中行保留 32px 行高并走 padding-box 内缩', Math.round(idle.getBoundingClientRect().height) === 32
+          && csIdle.borderTopWidth === '2px' && csIdle.borderBottomWidth === '2px'
+          && csIdle.backgroundClip === 'padding-box', csIdle.borderTopWidth + '/' + csIdle.borderBottomWidth + '/' + csIdle.backgroundClip);
+        check('选中行标题加粗到 600', idle.querySelector('.title') && getComputedStyle(idle.querySelector('.title')).fontWeight === '600',
+          idle.querySelector('.title') && getComputedStyle(idle.querySelector('.title')).fontWeight);
+        check('选中行伪元素承载流动光环', afterIdle.content !== 'none' && afterIdle.position === 'absolute'
+          && afterIdle.paddingTop === '2px' && afterIdle.paddingRight === '2px'
+          && afterIdle.pointerEvents === 'none', afterIdle.content + '/' + afterIdle.position + '/' + afterIdle.paddingTop);
+        check('光环外扩 2px 并继承行圆角', afterIdle.top === '-2px' && afterIdle.left === '-2px'
+          && afterIdle.right === '-2px' && afterIdle.bottom === '-2px'
+          && afterIdle.borderTopLeftRadius === csIdle.borderTopLeftRadius,
+          [afterIdle.top, afterIdle.left, afterIdle.right, afterIdle.bottom, afterIdle.borderTopLeftRadius].join('/'));
+        check('光环使用锥形渐变并镂空成 2px 环', afterIdle.backgroundImage.includes('conic-gradient')
+          && afterIdle.maskComposite.includes('exclude') && afterIdle.webkitMaskComposite.includes('exclude'),
+          afterIdle.maskComposite + '/' + afterIdle.webkitMaskComposite);
+        check('光环 2.6s 线性无限流动并带 drop-shadow 光晕', afterIdle.animationName === 'dsh-sf-flow'
+          && afterIdle.animationDuration === '2.6s' && afterIdle.animationTimingFunction === 'linear'
+          && afterIdle.animationIterationCount === 'infinite' && afterIdle.filter.includes('drop-shadow'),
+          afterIdle.animationName + '/' + afterIdle.animationDuration + '/' + afterIdle.animationTimingFunction + '/' + afterIdle.animationIterationCount);
+        check('仅运行未选中：保留右缘蓝条、没有光环', csRunOnly.boxShadow.includes('inset') && !csRunOnly.boxShadow.includes('12px')
+          && afterRunOnly.content === 'none', csRunOnly.boxShadow);
+        check('非选中空闲行没有光环或外发光', getComputedStyle(plain).boxShadow === 'none'
+          && getComputedStyle(plain, '::after').content === 'none' && getComputedStyle(plain).position === 'static');
+        check('工作区目录行不会被选中光环命中', getComputedStyle(dir).boxShadow === 'none'
+          && getComputedStyle(dir, '::after').content === 'none', getComputedStyle(dir).boxShadow);
+        check('CSS 内含 reduced-motion 定格分支', /prefers-reduced-motion:\s*reduce/.test(q('style[data-dsh-sf-style]').textContent)
+          && q('style[data-dsh-sf-style]').textContent.includes('--dsh-sf-angle: 34deg'));
+
+        idle.setAttribute('aria-selected', 'false');
+        run.setAttribute('aria-selected', 'true');
+        await settle();
+        const csRunSel = getComputedStyle(run);
+        const afterRunSel = getComputedStyle(run, '::after');
+        check('选中且运行：光环仍在流动', afterRunSel.content !== 'none' && afterRunSel.animationName === 'dsh-sf-flow');
+        check('选中且运行：底色加深为 14%', csRunSel.backgroundColor !== runOnlyBg
+          && csRunSel.backgroundColor !== csIdle.backgroundColor, runOnlyBg + ' → ' + csRunSel.backgroundColor);
+        check('选中且运行：外发光 + 右缘 3px 蓝条并存', csRunSel.boxShadow.includes('12px')
+          && /-3px\s+0px\s+0px\s+0px\s+inset/.test(csRunSel.boxShadow), csRunSel.boxShadow);
+
+        idle.setAttribute('aria-selected', 'true');
+        run.setAttribute('aria-selected', 'false');
+        await settle();
+        idle.scrollIntoView({ block: 'center' });
+        await settle(80);
+        return {};
       },
     },
     {
