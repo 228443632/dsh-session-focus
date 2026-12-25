@@ -158,20 +158,20 @@
 
   addSession('sCurrent', '替换证书-bian.lckj258', { running: true });
   addSession('sIdle', '各个服务器');
-  addSession('sDone', 'JAVDB 暗黑风迁移评审');
+  addSession('sDone', '发布流水线迁移评审');
   PAD_IDS.forEach((id, i) => addSession(id, '历史会话 ' + (i + 1)));
   addSession('sFar', '第 52 晚 · 超长水位');
   addSession('sDeep', 'zsamp-cli 集成任务');
   addSession('sConsoleIdle', 'zsamp-cli 文档');
   addSession('sFoldedRun', '折叠组里正在运行的任务', { running: true });
-  addSession('sFolded2', '移动端暗黑风迁移评审');
-  addSession('sParent', '暗黑风迁移父会话');
+  addSession('sFolded2', '移动端样式迁移评审');
+  addSession('sParent', '样式迁移父会话');
   addSession('sWaiting', '等待审批的发布任务', { running: true });
   addSession('sManager', '多子代理协作任务');
   addSession('sOtherIdle', 'mahjong-backend 清理');
   addSession('sTarget', '定位目标会话', { retainedBy: { mainView: 1 } });
   addSession('sQuietIdle', '空组里的普通会话');
-  addSession('sSubMain', '子代理 · 暗黑风迁移扫描', { origin: 'subagent', parentId: 'sParent' });
+  addSession('sSubMain', '子代理 · 样式迁移扫描', { origin: 'subagent', parentId: 'sParent' });
   addSession('sChildA', '子代理 A', { origin: 'subagent', parentId: 'sManager' });
   addSession('sChildB', '子代理 B', { origin: 'subagent', parentId: 'sManager' });
 
