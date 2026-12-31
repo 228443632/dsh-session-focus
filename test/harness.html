@@ -205,7 +205,7 @@
         subscribe(fn) { listeners.workspace.add(fn); return () => listeners.workspace.delete(fn); },
       },
     },
-    'uiSession.sessionStatus': {
+    'uiSession:sessionStatus': {
       getSnapshot: () => statusTable,
       subscribe(fn) { listeners.status.add(fn); return () => listeners.status.delete(fn); },
     },
@@ -552,6 +552,9 @@
       async fn() {
         renderAll();
         await settle();
+        check('插件 inject 声明新版关联服务键 uiSession:sessionStatus', Array.isArray(plugin.inject) && plugin.inject.includes('uiSession:sessionStatus'), plugin.inject && plugin.inject.join(','));
+        check('插件不再声明旧版键 uiSession.sessionStatus', Array.isArray(plugin.inject) && !plugin.inject.includes('uiSession.sessionStatus'));
+        check('夹具只提供新版服务键（旧键无法解析）', ctx.get('uiSession.sessionStatus') === undefined && !!ctx.get('uiSession:sessionStatus'));
         const btn = locateButton();
         check('按钮已注入工作区标题栏', !!btn && btn.parentElement && btn.parentElement.matches('[data-sidebar-workspace-header]'));
         const slot = sidebar.querySelector('.searchSlot');

@@ -6,9 +6,9 @@
 
   <p>
     <a href="./LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/License-MIT-yellow.svg" /></a>
-    <img alt="Supported DSH: ^0.3.0-rc.4" src="https://img.shields.io/badge/DSH-%5E0.3.0--rc.4-4d6bfe" />
+    <img alt="Supported DSH: ^0.4.0-rc.2" src="https://img.shields.io/badge/DSH-%5E0.4.0--rc.2-4d6bfe" />
     <img alt="Platform: DSH Web" src="https://img.shields.io/badge/Platform-DSH%20Web-1f6feb" />
-    <img alt="Tests: 100 passed" src="https://img.shields.io/badge/Tests-100%20passed-brightgreen" />
+    <img alt="Tests: 103 passed" src="https://img.shields.io/badge/Tests-103%20passed-brightgreen" />
     <img alt="Runtime dependencies: 0" src="https://img.shields.io/badge/runtime%20deps-0-lightgrey" />
   </p>
 
@@ -97,21 +97,21 @@
 
 | 项目 | 版本 / 范围 |
 | --- | --- |
-| **DSH**（`package.json` → `engines.dsh`） | **`^0.3.0-rc.4`**：下限为 `0.3.0-rc.4`、上限 `<0.4.0`（SemVer 预发布匹配下接受 `0.3.0-rc.4`、`0.3.0` 及之后的 0.3.x 稳定版） |
-| 已核对 / 实测的 DSH | `0.3.0-rc.4`（CLI 版本、宿主服务签名、工作区浏览器 DOM 约定均按该版本核对） |
+| **DSH**（`package.json` → `engines.dsh`） | **`^0.4.0-rc.2`**：下限为 `0.4.0-rc.2`、上限 `<0.5.0`（SemVer 预发布匹配下接受 `0.4.0-rc.2`、`0.4.0` 及之后的 0.4.x 稳定版；不再支持 0.3.x） |
+| 已核对 / 实测的 DSH | `0.4.0-rc.2`（CLI 版本、宿主服务签名、工作区浏览器 DOM 约定与真实 Web 页面均按该版本核对） |
 | 客户端平台 | DSH **Web** 侧栏（`dsh.client.platform = "web"`）；桌面端未单独验证 |
 | 浏览器 | 现代 Chromium 内核（依赖 `:has()`、`scrollIntoView({ behavior })` 等现代 CSS / DOM 能力） |
-| 运行时依赖 | 无第三方依赖；复用宿主已有的 `sessions`、`workspaces`、`uiSession.sessionStatus` 服务 |
+| 运行时依赖 | 无第三方依赖；复用宿主已有的 `sessions`、`workspaces`、`uiSession:sessionStatus` 服务（DSH 0.4 的关联服务键写法） |
 | 开发 / 测试环境 | Node.js v24.22.3、Google Chrome（headless, CDP） |
 | npm 发布 | 未发布到 npm；当前只通过 GitHub 源分发 |
 
-> DSH 会按 `engines.dsh` 校验兼容性：不在范围内的版本会被宿主以 `incompatible-version` 拒绝加载，而不是静默报错。如果将来 DSH 0.4 改动较大，请先查看本仓库的更新或在 Issue 里反馈。
+> DSH 会按 `engines.dsh` 校验兼容性：不在范围内的版本会被宿主以 `incompatible-version` 拒绝加载，而不是静默报错。**v0.3.0 起适配 DSH 0.4**：关联子服务键从 `uiSession.sessionStatus` 迁移为 `uiSession:sessionStatus`，因此不再接受 0.3.x。仍在 0.3.x 的用户请使用 v0.2.0（`github:228443632/dsh-session-focus#4e3771f`）。
 
 ## 🚀 安装方式
 
 ### 前置条件
 
-- DSH **≥ 0.3.0-rc.4 且 < 0.4.0**（`^0.3.0-rc.4`）；
+- DSH **≥ 0.4.0-rc.2 且 < 0.5.0**（`^0.4.0-rc.2`）；
 - 使用 GitHub 源安装时需要本机有 `git` 与 `pnpm`（`dsh plugin add` 会把参数原样交给 profile 目录里的 pnpm）。
 
 ### 方式一：一行命令（GitHub 源，推荐）
@@ -182,7 +182,7 @@ dsh plugin --profile web remove dsh-session-focus
 
 ## 🛠 实现要点
 
-- **状态来源**：订阅 `sessions.list`、`workspaces.list` 与 `uiSession.sessionStatus`（`getSnapshot` / `subscribe`）；状态变化后用 `requestAnimationFrame` 合并重算。
+- **状态来源**：订阅 `sessions.list`、`workspaces.list` 与 `uiSession:sessionStatus`（`getSnapshot` / `subscribe`）；状态变化后用 `requestAnimationFrame` 合并重算。DSH 0.4 改变了 Cordis 关联子服务的键写法（`.` → `:`）：插件 `inject` 声明 `uiSession:sessionStatus`，安装时用 `ctx.get('uiSession:sessionStatus')` 读取，并保留 `ctx.uiSession.sessionStatus` 属性访问兜底；`sessions` 与 `workspaces` 两个服务名以及它们快照里的字段（`byId`、`parentId`、`origin`、`retainedBy.mainView`、`projectionsBySession`、`items[].workspaceId/path/sessionIds/title`）在 0.4.0-rc.2 中没有变化，0.4 的工作区环境改造未改变插件读取的 `path` 字段（现在承载默认环境的主目录）。
 - **高亮绘制**：运行中的会话行写 `data-dsh-sf-run="1"`；祖先工作区行写 `data-dsh-sf-ancestor="1"` + `data-dsh-sf-depth="1..3"`；插件 CSS 负责底色、右侧蓝条（`inset -3px 0 0`）、呼吸与块间内缩间隙。不命中时主动摘除旧标记。
 - **选中光环**：不写 JS 标记，CSS 直接命中 `[data-sidebar-list-area] [data-row-key^="session:"][aria-selected="true"]`。`@property --dsh-sf-angle` 注册角度变量，由 `@keyframes dsh-sf-flow` 驱动 `::after` 的 `conic-gradient(from var(--dsh-sf-angle), …)`；双层 mask（`content-box` + `xor`，标准写法为 `mask-composite: exclude`）只保留 2px 边框，`drop-shadow` 叠白蓝光晕。选中且正在运行时由 `[data-dsh-sf-run="1"][aria-selected="true"]` 规则覆盖底色为 14% 并追加 `inset -3px 0 0` 右条。
 - **祖先推导**：优先用工作区数据（`workspaceId`、`sessionIds`、路径前缀）计算，对折叠组同样成立，也不依赖 CSS Modules 哈希类名；DOM 侧用 `data-sidebar-list-area`、`data-row-key="session:<id>" | "workspace:<key>"` 和「每个分组容器首个子元素就是它自己的工作区行」的结构做兜底。
@@ -206,7 +206,7 @@ node --check index.js
 node test/run.mjs
 ```
 
-当前结果：**100 / 100 断言通过**。覆盖：运行中高亮模型、子代理运行中继承、warning / done 不点亮、父级与祖先层级深度、标题栏按钮与搜索图标间距、高亮块内缩间隙、选中空闲 / 选中且运行的底色与外发光、2px 锥形光环与 `drop-shadow`、光环外扩 2px 与圆角继承、标题加粗、仅运行 / 非选中 / 目录行不出现光环、右侧 3px 蓝条保留、`prefers-reduced-motion` 定格分支、折叠组定位、搜索态定位、视图菜单按钮干扰、溢出列表逐档定位、停止运行后清除、子代理当前会话回退到父行、窄栏 rail 隐藏、动态启用停用与卸载清理。
+当前结果：**103 / 103 断言通过**。覆盖：0.4 关联服务键契约（`inject` 为 `uiSession:sessionStatus`、不含旧键、夹具只提供新键时插件仍能初始化）、运行中高亮模型、子代理运行中继承、warning / done 不点亮、父级与祖先层级深度、标题栏按钮与搜索图标间距、高亮块内缩间隙、选中空闲 / 选中且运行的底色与外发光、2px 锥形光环与 `drop-shadow`、光环外扩 2px 与圆角继承、标题加粗、仅运行 / 非选中 / 目录行不出现光环、右侧 3px 蓝条保留、`prefers-reduced-motion` 定格分支、折叠组定位、搜索态定位、视图菜单按钮干扰、溢出列表逐档定位、停止运行后清除、子代理当前会话回退到父行、窄栏 rail 隐藏、动态启用停用与卸载清理。
 
 脚本同时在各阶段把截图写到 `.dsh/tmp/session-focus-test/shots/`（已在 `.gitignore` 中忽略）。
 
@@ -237,13 +237,14 @@ dsh-session-focus/
 
 ## ⚠️ 已知边界
 
-- 插件依赖官方工作区浏览器当前的 DOM 约定（`data-sidebar-list-area`、`data-sidebar-workspace-header`、行的 `data-row-key`、嵌套分组的首子行结构）与 `dsh-client-ui-workspace` 的服务签名。宿主大改布局后，优先失效的是按钮注入和父级 DOM 兜底；模型侧高亮仍然可用。这类问题欢迎提 Issue。
+- 插件依赖官方工作区浏览器当前的 DOM 约定（`data-sidebar-list-area`、`data-sidebar-workspace-header`、行的 `data-row-key`、嵌套分组的首子行结构）与 `dsh-client-ui-workspace` 的服务签名；已在 `0.4.0-rc.2` 上逐项核对。宿主大改布局后，优先失效的是按钮注入和父级 DOM 兜底；模型侧高亮仍然可用。这类问题欢迎提 Issue。
 - 宿主对每个分组有自动水位：运行中 / 待处理 / 未读 / 当前会话在 50 行以内自动展示，更靠后的普通会话藏在「展开其余」后。因此**超过 50 位的运行中会话**在收起时没有挂载行：它的工作区行会点亮，但会话行本身要等「展开其余」后才亮；定位按钮对当前会话会逐档点开直到可见。
 - 层级与父级归属来自 `workspaces.list.getSnapshot().items`；某个工作区缺少 `workspaceId`（退化情况）时只做会话自身高亮与按钮定位。
 - 只高亮「运行中」，不包含待审批 / 完成未读，这是有意设计而非遗漏。
 - 运行态高亮只包含「运行中」；选中态由宿主 `aria-selected="true"` 决定，两者独立，可以叠加。
 - 选中光环依赖行的 `data-row-key="session:…"` 与 `aria-selected="true"`。搜索结果行 / 归档结果行没有稳定 `data-row-key`，因此不显示选中光环；点准星退出搜索后会回到工作区树里带光环的原行。
-- 流动光环使用 `@property`、`conic-gradient`、`color-mix()` 与 `mask-composite`；在 `0.3.0-rc.4` 的真实 Web 页面（Chromium）上已实测光环随角度变量推进、标题加粗与右侧蓝条正常，其他内嵌浏览器内核未逐一验证。
+- 流动光环使用 `@property`、`conic-gradient`、`color-mix()` 与 `mask-composite`；在 `0.4.0-rc.2` 的真实 Web 页面（Chromium）上已实测光环随角度变量推进、标题加粗与右侧蓝条正常，其他内嵌浏览器内核未逐一验证。
+- 版本兼容范围：v0.3.0 只适配 DSH `^0.4.0-rc.2`，不向后兼容 0.3.x（旧版请固定到 v0.2.0 的提交 `4e3771f`）。DSH 0.4.0 正式版或后续 rc 若调整 `uiSession:sessionStatus` 服务签名、工作区行 DOM 或 `WorkspaceView` 字段，需要重新核对；跨大版本升级后请以真实页面为准。
 - 定位不会切换当前会话，也不会改变宿主的选中态；它只负责把视图滚到那里并亮一下。
 - 目前仅通过 GitHub 分发，未发布 npm、未上架任何插件市场；配色跟随宿主 CSS 变量，但未在所有内置主题下逐一人工验证。
 - 真实登录后的 DSH Web 页面未纳入自动化测试；夹具测试通过不代表所有宿主版本、所有主题或桌面端都验证过。

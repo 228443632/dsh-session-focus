@@ -29,7 +29,7 @@
 
 ## 怎么做的
 
-- 全部在 `client.js` 的 Client 插件里：订阅 `sessions.list`、`workspaces.list` 与 `uiSession.sessionStatus`（`getSnapshot` / `subscribe`），状态变化后用 `requestAnimationFrame` 合并重算。
+- 全部在 `client.js` 的 Client 插件里：订阅 `sessions.list`、`workspaces.list` 与 `uiSession:sessionStatus`（`getSnapshot` / `subscribe`），状态变化后用 `requestAnimationFrame` 合并重算。DSH 0.4 起关联子服务键改用冒号写法：`inject` 声明 `uiSession:sessionStatus`，运行时通过 `ctx.get('uiSession:sessionStatus')`（或 `ctx.uiSession.sessionStatus` 属性）读取。
 - 高亮不直接改宿主的类名：在会话行与工作区行上写 `data-dsh-sf-run` / `data-dsh-sf-ancestor` / `data-dsh-sf-depth`，由插件注入的一份 CSS 画出来；不命中时还会主动摘除旧的标记。自身行用 `data-dsh-sf-run="1"`（背景 + 右侧 3px 蓝条），祖先行用 `data-dsh-sf-ancestor="1"` 加 `data-dsh-sf-depth="1..3"`（更深按 3 封顶，颜色不继续变淡；只有背景色，无竖条）。
 - 选中光环不需要 JS 标记：CSS 直接命中 `[data-sidebar-list-area] [data-row-key^="session:"][aria-selected="true"]`；`@property --dsh-sf-angle` 注册角度变量，`@keyframes dsh-sf-flow` 把它从 `0deg` 推到 `360deg`，驱动 `::after` 的 `conic-gradient(from var(--dsh-sf-angle), …)`。`mask-composite: exclude`（以及 `-webkit-mask-composite: xor` 前缀）只保留 2px 边框；`drop-shadow()` 叠出白蓝光晕。选中且正在运行由 `[data-dsh-sf-run="1"][aria-selected="true"]` 覆盖底色为 14%，并追加 `inset -3px 0 0 0 var(--dsh-sf-accent)`。
 - 祖先关系优先按工作区数据（`workspaceId`、`sessionIds`、路径前缀）推导：这对折叠组有效，也不依赖 CSS Modules 的哈希类名。DOM 侧用 `data-sidebar-list-area`、`data-row-key="session:<id>" | "workspace:<key>"` 与「每个分组容器的首个子元素就是它自己的工作区行」这一结构定位父级；找不到的会话 id 忽略，不误标。
@@ -40,22 +40,23 @@
 - 前提是官方工作区浏览器当前的 DOM 约定（`data-sidebar-list-area`、`data-sidebar-workspace-header`、行的 `data-row-key`、嵌套分组的首子行结构）。宿主大改布局后，优先失效的是按钮注入和父级 DOM 兜底；模型侧高亮仍可用。
 - 「点击定位」只改视觉位置与临时高亮，不会切换当前会话，也不会改变宿主的选中态；定位脉冲与选中光边可以叠加，脉冲结束后选中光边仍在。
 - 选中光环依赖行的 `data-row-key="session:…"` 与 `aria-selected="true"`。搜索结果行 / 归档结果行没有稳定 `data-row-key`，因此不显示选中光环；点准星退出搜索后会回到工作区树里带光环的原行。
-- 流动光环使用 `@property`、`conic-gradient`、`color-mix()`、`mask-composite` 与 `drop-shadow()`；在 `0.3.0-rc.4` 的真实 Web 页面（Chromium）上已实测光环随角度变量推进、标题加粗与右侧蓝条正常，其他内嵌内核未逐一验证。
+- 流动光环使用 `@property`、`conic-gradient`、`color-mix()`、`mask-composite` 与 `drop-shadow()`；在 `0.4.0-rc.2` 的真实 Web 页面（Chromium）上已实测光环随角度变量推进、标题加粗与右侧蓝条正常，其他内嵌内核未逐一验证。
+- 版本适配：v0.3.0 起只面向 DSH `^0.4.0-rc.2`（关联服务键改为 `uiSession:sessionStatus`）；不再声明支持 0.3.x。工作区快照（`workspaceId` / `path` / `sessionIds` / `title`）与会话快照（`byId`、`parentId`、`origin`、`retainedBy.mainView`、`projectionsBySession`）字段仍兼容，`path` 在 0.4 中表示默认环境的主目录。
 - 宿主对每个分组有自动水位：运行中 / 待处理 / 未读 / 当前会话在 50 行以内会自动展示，更靠后的普通会话藏在「展开其余」后。超过 50 位的运行中会话在收起的列表里没有挂载的行，此时它的工作区行会点亮，但会话行本身要等「展开其余」后才亮；定位按钮对当前会话会逐档点到它可见（这一步就是为此设计的）。
 - 层级和「父级」的归属来自工作区列表快照（`workspaces.list.getSnapshot().items`）。若某个工作区没有 `workspaceId`（退化情况）则只做会话自身高亮与按钮定位。
 - 窄栏 rail 模式不显示该按钮（那里没有工作区树标题栏）；搜索框展开时按钮让位给输入框。
 
 ## 安装与卸载
 
-- GitHub 源安装：`dsh plugin --profile web add github:228443632/dsh-session-focus`；本地开发用插件管理器安装本目录（`install_bundle`）或 `dsh plugin --profile web add link:/绝对路径/dsh-session-focus`。包名 `dsh-session-focus`，声明 `engines.dsh: ^0.3.0-rc.4`。
+- GitHub 源安装：`dsh plugin --profile web add github:228443632/dsh-session-focus`；本地开发用插件管理器安装本目录（`install_bundle`）或 `dsh plugin --profile web add link:/绝对路径/dsh-session-focus`。包名 `dsh-session-focus`，声明 `engines.dsh: ^0.4.0-rc.2`（接受 0.4.0-rc.2 及之后的 0.4.x，拒绝 0.3.x）。
 - 卸载：在插件管理器停用或移除即可；插件卸载钩子会清理注入的 DOM 与样式。
 
 ## 验证
 
 ```bash
 cd dsh-session-focus
-node test/run.mjs        # 真实 Chromium，100 条断言，外加各阶段截图
+node test/run.mjs        # 真实 Chromium，103 条断言，外加各阶段截图
 node --check client.js && node --check index.js
 ```
 
-`test/harness.html` 复刻了工作区树的 DOM 约定（路径嵌套的工作区、折叠组、展开其余、搜索、子代理、warning 状态点、rail），并在真实 Chromium 里加载 `client.js` 走完整流程：初始高亮 → 选中态流动光边（选中空闲 / 选中且运行 / 仅运行 / 目录不命中 / reduced-motion 分支）→ 定位 → 折叠组定位 → 搜索态定位 → 溢出定位 → 停止运行后清除高亮 → 子代理当前会话回退到父行 → rail 隐藏 → 卸载清理。截图默认写到 `.dsh/tmp/session-focus-test/shots/`。
+`test/harness.html` 复刻了工作区树的 DOM 约定（路径嵌套的工作区、折叠组、展开其余、搜索、子代理、warning 状态点、rail），服务表只暴露新版的 `uiSession:sessionStatus` 键；并在真实 Chromium 里加载 `client.js` 走完整流程：服务键与 inject 契约 → 初始高亮 → 选中态流动光边（选中空闲 / 选中且运行 / 仅运行 / 目录不命中 / reduced-motion 分支）→ 定位 → 折叠组定位 → 搜索态定位 → 溢出定位 → 停止运行后清除高亮 → 子代理当前会话回退到父行 → rail 隐藏 → 卸载清理。截图默认写到 `.dsh/tmp/session-focus-test/shots/`。

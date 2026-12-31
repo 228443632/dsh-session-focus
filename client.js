@@ -6,7 +6,7 @@
  * This module therefore enhances that region from the outside:
  *
  *   - live Session rows are recognised from the host's own `running` facts
- *     (`uiSession.sessionStatus` table, falling back to summary.running and to
+ *     (`uiSession:sessionStatus` associated service, falling back to summary.running and to
  *     the rendered `data-state="ongoing"` StateDot);
  *   - every Workspace row that owns or contains a live Session gets a tint,
  *     strongest on the nearest ancestor and lighter further up. The owning
@@ -283,7 +283,7 @@ window.__ModuleLoader__.load({
         /* fall back to property access */
       }
       try {
-        return name.split('.').reduce((value, key) => (value === undefined || value === null ? undefined : value[key]), ctx);
+        return name.split(/[.:]/).reduce((value, key) => (value === undefined || value === null ? undefined : value[key]), ctx);
       } catch (error) {
         return undefined;
       }
@@ -296,7 +296,7 @@ window.__ModuleLoader__.load({
       /* ── services ─────────────────────────────────────────────────────── */
       const sessions = readService(ctx, 'sessions');
       const workspaces = readService(ctx, 'workspaces');
-      const sessionStatus = readService(ctx, 'uiSession.sessionStatus')
+      const sessionStatus = readService(ctx, 'uiSession:sessionStatus')
         || (readService(ctx, 'uiSession') || {}).sessionStatus;
       const statusSource = sessionStatus && typeof sessionStatus.getSnapshot === 'function' ? sessionStatus : null;
 
@@ -856,7 +856,7 @@ window.__ModuleLoader__.load({
     }
 
     return {
-      inject: ['sessions', 'workspaces', 'uiSession.sessionStatus'],
+      inject: ['sessions', 'workspaces', 'uiSession:sessionStatus'],
       apply(ctx) {
         ctx.effect(() => install(ctx));
       },
