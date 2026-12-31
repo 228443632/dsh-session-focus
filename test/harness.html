@@ -174,6 +174,8 @@
   addSession('sOtherIdle', 'mahjong-backend 清理');
   addSession('sTarget', '定位目标会话', { retainedBy: { mainView: 1 } });
   addSession('sQuietIdle', '空组里的普通会话');
+  // Not a member of any registered Workspace: the host lists it under 「未分组」.
+  addSession('sOrphan', '未分组遗留任务');
   addSession('sSubMain', '子代理 · 样式迁移扫描', { origin: 'subagent', parentId: 'sParent' });
   addSession('sChildA', '子代理 A', { origin: 'subagent', parentId: 'sManager' });
   addSession('sChildB', '子代理 B', { origin: 'subagent', parentId: 'sManager' });
@@ -258,7 +260,8 @@
     if (!children.has(p)) children.set(p, []);
     children.get(p).push(w.workspaceId);
   }
-  const sessionIdsOf = key => WS_DEFS.find(w => w.workspaceId === key).sessionIds;
+  const ungroupedSessionIds = () => S.ids.filter(id => !WS_DEFS.some(w => w.sessionIds.includes(id)));
+  const sessionIdsOf = key => key === '' ? ungroupedSessionIds() : WS_DEFS.find(w => w.workspaceId === key).sessionIds;
 
   function deriveCurrentId() {
     let sess = Object.values(S.byId).find(r => r.retainedBy && r.retainedBy.mainView > 0);
@@ -378,7 +381,7 @@
   }
 
   function projectRowHtml(key, depth, expanded) {
-    const group = WS_DEFS.find(w => w.workspaceId === key);
+    const group = WS_DEFS.find(w => w.workspaceId === key) || { label: '未分组' };
     const currentSet = new Set();
     let cursor = currentGroupKey();
     while (cursor !== undefined && cursor !== '') {
@@ -428,7 +431,21 @@
 
   function treeHtml() {
     const roots = (children.get(undefined) || []).map(key => renderGroupHtml(key, 0)).join('');
-    return `<div class="list" role="tree" aria-label="会话">${roots}</div>`;
+    return `<div class="list" role="tree" aria-label="会话">${roots}${renderUngroupedHtml()}</div>`;
+  }
+
+  // 0.4 host shape for the stray bucket: its project row is NOT wrapped in an
+  // animated span and it is the last group in the list. It is not a Workspace.
+  function renderUngroupedHtml() {
+    const all = ungroupedSessionIds();
+    if (!all.length) return '';
+    const expanded = isExpanded('');
+    const indentVar = '--dsh-workspace-indent:0px';
+    const sessions = expanded ? all.map(id => `<span class="rowWrap">${rowHtml(id, indentVar)}</span>`).join('') : '';
+    return `<div class="groupSection" style="${indentVar}">
+      ${projectRowHtml('', 0, expanded)}
+      <div role="group">${sessions}</div>
+    </div>`;
   }
 
   function searchResultsHtml() {
@@ -650,9 +667,12 @@
         const own = row('workspace:wConsole');
         const parentRow = row('workspace:wCore');
         const grandRow = row('workspace:wFrontend');
+        const ungrouped = row('workspace:');
+        check('0.4 夹具：「未分组」项目行直接挂在分组下，是列表最后一个分组', !!ungrouped && ungrouped.parentElement.classList.contains('groupSection') && ungrouped.parentElement.parentElement.matches('.list[role="tree"]') && ungrouped.parentElement === ungrouped.parentElement.parentElement.lastElementChild && ungrouped.parentElement.firstElementChild === ungrouped);
         check('0.4 夹具：会话行被 span.rowWrap 包在分组里', !!target && target.parentElement.tagName === 'SPAN' && target.parentElement.classList.contains('rowWrap'));
         check('0.4 夹具：项目行也被 span.rowWrap 包装，不是分组的 firstElementChild', !!own && own.parentElement.tagName === 'SPAN' && own.parentElement.classList.contains('rowWrap') && own.parentElement.parentElement.firstElementChild !== own);
         check('模型上该分支无运行会话（sDeep 已从状态表移除）', !!target && !target.hasAttribute('data-dsh-sf-run') && !own.hasAttribute('data-dsh-sf-ancestor'));
+        check('「未分组」散落会话桶不是 Workspace 祖先，不被误标', !!ungrouped && attr(ungrouped, 'data-dsh-sf-ancestor') === null && attr(ungrouped, 'data-dsh-sf-depth') === null, attr(ungrouped, 'data-dsh-sf-ancestor') + '/' + attr(ungrouped, 'data-dsh-sf-depth'));
         const idleDot = target.querySelector('[data-state]');
         const liveDot = idleDot.cloneNode(true);
         liveDot.setAttribute('data-state', 'ongoing');
@@ -664,6 +684,26 @@
         check('DOM 兜底：祖父级目录 wFrontend depth=3', attr(grandRow, 'data-dsh-sf-ancestor') === '1' && attr(grandRow, 'data-dsh-sf-depth') === '3', attr(grandRow, 'data-dsh-sf-ancestor') + '/' + attr(grandRow, 'data-dsh-sf-depth'));
         check('DOM 兜底：祖先链之外的目录不被误标', !row('workspace:wOtherChild').hasAttribute('data-dsh-sf-ancestor') && !row('workspace:wQuiet').hasAttribute('data-dsh-sf-ancestor'));
         check('DOM 兜底：父级/祖父级目录获得可见填充', alphaOf(getComputedStyle(own).backgroundColor) >= 0.14 && alphaOf(getComputedStyle(parentRow).backgroundColor) >= 0.10 && alphaOf(getComputedStyle(grandRow).backgroundColor) >= 0.07, [own, parentRow, grandRow].map(el => getComputedStyle(el).backgroundColor).join(' / '));
+        // A running stray Session lights its own row, but never turns 「未分组」 into a directory ancestor.
+        row('workspace:').click();
+        await settle(80);
+        const orphan = row('session:sOrphan');
+        const orphanIdleDot = orphan && orphan.querySelector('[data-state]');
+        if (orphanIdleDot) {
+          const orphanLiveDot = orphanIdleDot.cloneNode(true);
+          orphanLiveDot.setAttribute('data-state', 'ongoing');
+          orphanIdleDot.replaceWith(orphanLiveDot);
+          await settle(80);
+          check('DOM 兜底：「未分组」里的运行会话自身高亮', attr(row('session:sOrphan'), 'data-dsh-sf-run') === '1');
+          check('DOM 兜底：「未分组」仍保持无填充、无祖先标记', attr(row('workspace:'), 'data-dsh-sf-ancestor') === null && attr(row('workspace:'), 'data-dsh-sf-depth') === null && alphaOf(getComputedStyle(row('workspace:')).backgroundColor) === 0, getComputedStyle(row('workspace:')).backgroundColor);
+          orphanLiveDot.replaceWith(orphanIdleDot);
+          await settle(80);
+        } else {
+          check('DOM 兜底：「未分组」可以展开并挂出散落会话', false, 'missing session:sOrphan');
+        }
+        row('workspace:').click();
+        await settle(80);
+        check('夹具恢复：「未分组」重新折叠，散落会话行卸载', attr(row('workspace:'), 'aria-expanded') === 'false' && !row('session:sOrphan'));
         // Put the real dot back and restore the model; everything must unwind.
         liveDot.replaceWith(idleDot);
         statusTable.set('sDeep', { running: true });

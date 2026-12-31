@@ -8,7 +8,7 @@
     <a href="./LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/License-MIT-yellow.svg" /></a>
     <img alt="Supported DSH: ^0.4.0-rc.2" src="https://img.shields.io/badge/DSH-%5E0.4.0--rc.2-4d6bfe" />
     <img alt="Platform: DSH Web" src="https://img.shields.io/badge/Platform-DSH%20Web-1f6feb" />
-    <img alt="Tests: 122 passed" src="https://img.shields.io/badge/Tests-122%20passed-brightgreen" />
+    <img alt="Tests: 127 passed" src="https://img.shields.io/badge/Tests-127%20passed-brightgreen" />
     <img alt="Runtime dependencies: 0" src="https://img.shields.io/badge/runtime%20deps-0-lightgrey" />
   </p>
 
@@ -69,7 +69,7 @@
 - 高亮只落在 `workspace:` 行上，绝不落到会话行或搜索结果行。目录行只做底色 + 标题字色 / 字重，**不画竖条 / 外框 / 光环**；右侧 3px 竖条仅属于运行中的会话行。
 - **折叠组也亮**：祖先关系主要由会话 / 工作区数据模型推导，而不是只扫描 DOM 里已挂载的行，所以收起的父级同样保持点亮。
 - **0.4 的两种分组**：DSH 0.4 默认「按工作区」把各工作区平铺为同级分组；想在侧栏看到目录的父子嵌套，请点标题栏「视图选项」切到「按工作区树」。无论哪种模式，所属目录及其上级目录只要渲染在侧栏里就会按上表着色；树模式下逐级嵌套的父 / 祖父行同样生效。
-- **0.4 的行包装**：0.4 的 `AnimatedRows` 给每个项目行 / 会话行套了一层 `span`（0.3 没有）。DOM 兜底已按新结构穿透包装、按 `groupSection → div[role=group] → groupSection` 的嵌套向上数层级，不再假设分组的 `firstElementChild` 就是项目行。
+- **0.4 的行包装**：0.4 的 `AnimatedRows` 给每个项目行 / 会话行套了一层 `span`（0.3 没有）。DOM 兜底按「容器首个子元素」识别分组头：项目行自身或其 `span` 包装才算，再沿 `groupSection → div[role=group] → groupSection` 向上数层级。列表末尾宿主自动附加的「未分组」（`data-row-key="workspace:"`，首个子元素就是项目行）只是散落会话的收纳桶，**不是工作区祖先**，永远不会被当作父级或祖父级点亮；它里面的运行中会话仍点亮自己的会话行。
 
 ### 4. 一键定位当前会话
 
@@ -208,7 +208,7 @@ node --check index.js
 node test/run.mjs
 ```
 
-当前结果：**122 / 122 断言通过**。覆盖：0.4 关联服务键契约（`inject` 为 `uiSession:sessionStatus`、不含旧键、夹具只提供新键时插件仍能初始化）、运行中高亮模型、子代理运行中继承、warning / done 不点亮、父级与祖先层级深度、**0.4 包装后的 `span.rowWrap` 行 DOM**、**仅凭 `data-state="ongoing"` 时 DOM 兜底穿透包装点亮直接父级 / 父级 / 祖父级（depth 1 / 2 / 3）且不误标无关目录**、**目录三档填充的 alpha 递增关系（depth1 ≥ .14 > depth2 ≥ .10 > depth3 ≥ .07）**、**目录标题强调色 / 字重（父级与祖父级 600、更高层 500、无关目录 400）**、**目录只有填充（无外扩光环、无左侧竖条）**、标题栏按钮与搜索图标间距、高亮块内缩间隙、选中空闲 / 选中且运行的底色与外发光、2px 锥形光环与 `drop-shadow`、光环外扩 2px 与圆角继承、标题加粗、仅运行 / 非选中 / 目录行不出现光环、右侧 3px 蓝条保留、`prefers-reduced-motion` 定格分支、折叠组定位、搜索态定位、视图菜单按钮干扰、溢出列表逐档定位、停止运行后清除、子代理当前会话回退到父行、窄栏 rail 隐藏、动态启用停用与卸载清理。
+当前结果：**127 / 127 断言通过**。覆盖：0.4 关联服务键契约（`inject` 为 `uiSession:sessionStatus`、不含旧键、夹具只提供新键时插件仍能初始化）、运行中高亮模型、子代理运行中继承、warning / done 不点亮、父级与祖先层级深度、**0.4 包装后的 `span.rowWrap` 行 DOM**、**仅凭 `data-state="ongoing"` 时 DOM 兜底穿透包装点亮直接父级 / 父级 / 祖父级（depth 1 / 2 / 3）且不误标无关目录与列表末尾的「未分组」伪目录**、**「未分组」里的运行中会话只点亮自身、不产生父级填充**、**目录三档填充的 alpha 递增关系（depth1 ≥ .14 > depth2 ≥ .10 > depth3 ≥ .07）**、**目录标题强调色 / 字重（父级与祖父级 600、更高层 500、无关目录 400）**、**目录只有填充（无外扩光环、无左侧竖条）**、标题栏按钮与搜索图标间距、高亮块内缩间隙、选中空闲 / 选中且运行的底色与外发光、2px 锥形光环与 `drop-shadow`、光环外扩 2px 与圆角继承、标题加粗、仅运行 / 非选中 / 目录行不出现光环、右侧 3px 蓝条保留、`prefers-reduced-motion` 定格分支、折叠组定位、搜索态定位、视图菜单按钮干扰、溢出列表逐档定位、停止运行后清除、子代理当前会话回退到父行、窄栏 rail 隐藏、动态启用停用与卸载清理。
 
 脚本同时在各阶段把截图写到 `.dsh/tmp/session-focus-test/shots/`（已在 `.gitignore` 中忽略）。
 

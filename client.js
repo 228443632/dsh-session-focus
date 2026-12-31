@@ -547,15 +547,20 @@ window.__ModuleLoader__.load({
        * Accepts both the flat 0.3 layout (`section > projectRow`) and the
        * 0.4 row wrapper (`section > span > projectRow`). Nested child groups
        * live inside `div[role=group]`, whose first elements are sections,
-       * not rows, so they never count as an ancestor header.
+       * not rows, so they never count as an ancestor header. Only the first
+       * child is considered: a `list[role=tree]` starts with a group section
+       * (or, for 「未分组」, directly with its project row), and scanning every
+       * child would mistake that grandchild row for the list's own header.
+       * The 0.4 animated-row wrapper is a `span`; any other element between
+       * the section and its row is not unwrapped.
        */
       function groupHeaderOf(container) {
-        for (const child of container.children) {
-          if (child.nodeType !== 1) continue;
-          if ((child.getAttribute('data-row-key') || '').startsWith('workspace:')) return child;
-          const inner = child.firstElementChild;
-          if (inner && (inner.getAttribute('data-row-key') || '').startsWith('workspace:')) return inner;
-        }
+        const first = container.firstElementChild;
+        if (!first) return null;
+        if ((first.getAttribute('data-row-key') || '').startsWith('workspace:')) return first;
+        if (first.tagName !== 'SPAN') return null;
+        const inner = first.firstElementChild;
+        if (inner && (inner.getAttribute('data-row-key') || '').startsWith('workspace:')) return inner;
         return null;
       }
 
@@ -599,7 +604,10 @@ window.__ModuleLoader__.load({
             let el = row.parentElement;
             while (el && el !== listArea) {
               const header = groupHeaderOf(el);
-              if (header) {
+              // 「未分组」 is the host's bucket for stray Sessions, not a
+              // Workspace ancestor. Its row carries the empty key and must
+              // never be highlighted as a parent.
+              if (header && (header.getAttribute('data-row-key') || '').length > 'workspace:'.length) {
                 depth += 1;
                 const previous = ancestors.get(header);
                 if (previous === undefined || depth < previous) ancestors.set(header, depth);
@@ -620,7 +628,7 @@ window.__ModuleLoader__.load({
               if (index) {
                 for (const sid of active) {
                   const own = index.owner.get(String(sid));
-                  if (own === undefined) continue; // ungrouped / subagent-only membership
+                  if (own === undefined || own === '') continue; // ungrouped / subagent-only membership
                   let current = own;
                   let rank = 0;
                   const seen = new Set();
