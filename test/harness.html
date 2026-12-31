@@ -57,6 +57,9 @@
   /* ── host-like list ── */
   [data-sidebar-list-area] { flex: 1; min-height: 0; overflow-y: auto; padding: 0 8px 12px; }
   .groupSection { display: block; }
+  /* DSH 0.4 AnimatedRows wraps every project/session row in a span. display:contents keeps the
+     host-like layout identical while preserving the real parent/child DOM shape. */
+  .rowWrap { display: contents; }
   .projectRow {
     height: 32px; display: flex; align-items: center; gap: 4px; border-radius: 8px;
     box-sizing: border-box; background-clip: padding-box;
@@ -408,13 +411,15 @@
     const showOverflow = expanded && all.length > baseline;
 
     const kids = (children.get(key) || []).map(child => renderGroupHtml(child, depth + 1)).join('');
-    const sessions = visible.map(id => rowHtml(id, indentVar)).join('');
+    // 0.4 shape: each row sits inside its own wrapper span, child groups live
+    // in a sibling div[role=group] AFTER the project row wrapper.
+    const sessions = visible.map(id => `<span class="rowWrap">${rowHtml(id, indentVar)}</span>`).join('');
     const overflow = showOverflow
       ? `<button type="button" class="sessionOverflowButton" data-row-key="overflow:${esc(key)}" aria-expanded="${sessionsExpanded}">${sessionsExpanded ? '收起' : '展开其余 ' + hiddenCount + ' 个会话'}</button>`
       : '';
 
     return `<div class="groupSection" style="${indentVar}">
-      ${projectRowHtml(key, depth, expanded)}
+      <span class="rowWrap">${projectRowHtml(key, depth, expanded)}</span>
       ${expanded && kids ? `<div role="group">${kids}</div>` : ''}
       <div role="group">${sessions}</div>
       ${overflow}
@@ -545,6 +550,8 @@
     results.push({ name, ok: !!condition, detail: detail === undefined || detail === null ? '' : String(detail) });
   }
   const attr = (el, name) => (el ? el.getAttribute(name) : null);
+  // Alpha channel of a computed color (`color(srgb r g b / a)` or `rgba(r, g, b, a)`).
+  const alphaOf = c => { const m = /\/\s*([\d.]+)\)/.exec(c) || /rgba\([^)]*,\s*([\d.]+)\)$/.exec(c); return m ? Number(m[1]) : (c === 'rgba(0, 0, 0, 0)' ? 0 : 1); };
 
   const stages = [
     {
@@ -604,9 +611,71 @@
         check('无运行会话的 wQuiet 无祖先高亮', !!row('workspace:wQuiet') && !row('workspace:wQuiet').hasAttribute('data-dsh-sf-ancestor'));
         check('空子组 wOtherChild 无高亮', !!row('workspace:wOtherChild') && !row('workspace:wOtherChild').hasAttribute('data-dsh-sf-ancestor'));
         check('只有 Workspace 行带祖先标记', qa('[data-dsh-sf-ancestor]').every(el => (attr(el, 'data-row-key') || '').startsWith('workspace:')));
+        // Ancestor fills must be clearly visible and fade with depth; directory rows stay fill-only.
+        const anc1 = row('workspace:wConsole');
+        const anc2 = row('workspace:wCore');
+        const anc3 = row('workspace:wFrontend');
+        const anc1Text = anc1 ? anc1.querySelector('.projectText') : null;
+        const anc2Text = anc2 ? anc2.querySelector('.projectText') : null;
+        const anc3Text = anc3 ? anc3.querySelector('.projectText') : null;
+        const anc1Bg = anc1 ? getComputedStyle(anc1).backgroundColor : '';
+        const anc2Bg = anc2 ? getComputedStyle(anc2).backgroundColor : '';
+        const anc3Bg = anc3 ? getComputedStyle(anc3).backgroundColor : '';
+        check('祖先目录按深浅分三档填充（depth1 > depth2 > depth3 > 0）', alphaOf(anc1Bg) > alphaOf(anc2Bg) && alphaOf(anc2Bg) > alphaOf(anc3Bg) && alphaOf(anc3Bg) > 0, [anc1Bg, anc2Bg, anc3Bg].join(' / '));
+        check('直接父级目录填充足够显眼（alpha ≥ 0.14）', alphaOf(anc1Bg) >= 0.14, anc1Bg);
+        check('上一级目录（祖父级）填充仍清晰（alpha ≥ 0.10）', alphaOf(anc2Bg) >= 0.10, anc2Bg);
+        check('更高层祖先也保留可见填充（alpha ≥ 0.07）', alphaOf(anc3Bg) >= 0.07, anc3Bg);
+        const idleText = row('workspace:wQuiet') ? row('workspace:wQuiet').querySelector('.projectText') : null;
+        const colorOf = el => el ? getComputedStyle(el).color : '';
+        check('目录标题着色：直接父级为强调色、祖父级仍偏强调色、无关目录保持原色', colorOf(anc1Text) !== colorOf(idleText) && colorOf(anc2Text) !== colorOf(idleText) && colorOf(anc2Text) !== colorOf(anc1Text) && colorOf(idleText) !== '', [colorOf(anc1Text), colorOf(anc2Text), colorOf(idleText)].join(' / '));
+        check('目录标题加粗：直接父级/祖父级 600，更高层 500，无关目录 400', getComputedStyle(anc1Text).fontWeight === '600' && getComputedStyle(anc2Text).fontWeight === '600' && getComputedStyle(anc3Text).fontWeight === '500' && getComputedStyle(idleText).fontWeight === '400', [getComputedStyle(anc1Text).fontWeight, getComputedStyle(anc2Text).fontWeight, getComputedStyle(anc3Text).fontWeight, getComputedStyle(idleText).fontWeight].join('/'));
+        check('目录祖先只有填充，没有外扩光环或左侧竖条', [anc1, anc2, anc3].every(el => { const c = getComputedStyle(el); return c.boxShadow === 'none' && c.backgroundImage === 'none'; }));
         const runningKeys = qa('[data-dsh-sf-run="1"]').map(el => attr(el, 'data-row-key')).sort();
         check('RUN 行集合恰为 sCurrent/sManager/sWaiting', JSON.stringify(runningKeys) === JSON.stringify(['session:sCurrent', 'session:sManager', 'session:sWaiting']), runningKeys.join(','));
         return { runningKeys };
+      },
+    },
+    {
+      name: 'dom-fallback-wrapped',
+      async fn() {
+        // 0.4 DOM shape: project rows and session rows live inside wrapper spans.
+        statusTable.delete('sDeep');
+        notify('status');
+        renderAll();
+        await settle(80);
+        // The leaf group is folded by default; open it so its Session row mounts.
+        row('workspace:wConsole').click();
+        await settle(80);
+        const target = row('session:sConsoleIdle');
+        const own = row('workspace:wConsole');
+        const parentRow = row('workspace:wCore');
+        const grandRow = row('workspace:wFrontend');
+        check('0.4 夹具：会话行被 span.rowWrap 包在分组里', !!target && target.parentElement.tagName === 'SPAN' && target.parentElement.classList.contains('rowWrap'));
+        check('0.4 夹具：项目行也被 span.rowWrap 包装，不是分组的 firstElementChild', !!own && own.parentElement.tagName === 'SPAN' && own.parentElement.classList.contains('rowWrap') && own.parentElement.parentElement.firstElementChild !== own);
+        check('模型上该分支无运行会话（sDeep 已从状态表移除）', !!target && !target.hasAttribute('data-dsh-sf-run') && !own.hasAttribute('data-dsh-sf-ancestor'));
+        const idleDot = target.querySelector('[data-state]');
+        const liveDot = idleDot.cloneNode(true);
+        liveDot.setAttribute('data-state', 'ongoing');
+        idleDot.replaceWith(liveDot);
+        await settle(80);
+        check('DOM 兜底：仅凭 ongoing 状态点即高亮会话行', attr(target, 'data-dsh-sf-run') === '1');
+        check('DOM 兜底：穿透 0.4 span 包装，直接父级目录 wConsole depth=1', attr(own, 'data-dsh-sf-ancestor') === '1' && attr(own, 'data-dsh-sf-depth') === '1', attr(own, 'data-dsh-sf-ancestor') + '/' + attr(own, 'data-dsh-sf-depth'));
+        check('DOM 兜底：父级目录 wCore depth=2', attr(parentRow, 'data-dsh-sf-ancestor') === '1' && attr(parentRow, 'data-dsh-sf-depth') === '2', attr(parentRow, 'data-dsh-sf-ancestor') + '/' + attr(parentRow, 'data-dsh-sf-depth'));
+        check('DOM 兜底：祖父级目录 wFrontend depth=3', attr(grandRow, 'data-dsh-sf-ancestor') === '1' && attr(grandRow, 'data-dsh-sf-depth') === '3', attr(grandRow, 'data-dsh-sf-ancestor') + '/' + attr(grandRow, 'data-dsh-sf-depth'));
+        check('DOM 兜底：祖先链之外的目录不被误标', !row('workspace:wOtherChild').hasAttribute('data-dsh-sf-ancestor') && !row('workspace:wQuiet').hasAttribute('data-dsh-sf-ancestor'));
+        check('DOM 兜底：父级/祖父级目录获得可见填充', alphaOf(getComputedStyle(own).backgroundColor) >= 0.14 && alphaOf(getComputedStyle(parentRow).backgroundColor) >= 0.10 && alphaOf(getComputedStyle(grandRow).backgroundColor) >= 0.07, [own, parentRow, grandRow].map(el => getComputedStyle(el).backgroundColor).join(' / '));
+        // Put the real dot back and restore the model; everything must unwind.
+        liveDot.replaceWith(idleDot);
+        statusTable.set('sDeep', { running: true });
+        notify('status');
+        renderAll();
+        await settle(80);
+        check('撤销 ongoing 后 DOM 兜底高亮清除', attr(row('session:sConsoleIdle'), 'data-dsh-sf-run') === null);
+        check('恢复模型后 sDeep 重新点亮同名目录链', attr(row('workspace:wConsole'), 'data-dsh-sf-depth') === '1' && attr(row('workspace:wCore'), 'data-dsh-sf-depth') === '2');
+        row('workspace:wConsole').click();
+        await settle(80);
+        check('夹具恢复：wConsole 重新折叠，会话行卸载', attr(row('workspace:wConsole'), 'aria-expanded') === 'false' && !row('session:sConsoleIdle'));
+        return {};
       },
     },
     {

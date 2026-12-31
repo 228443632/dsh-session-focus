@@ -1,6 +1,6 @@
 {
   "name": "dsh-session-focus",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Highlight running sessions, their ancestor workspaces and the selected session with a flowing border, and jump back to the current session from the sidebar header.",
   "license": "MIT",
   "author": "bianpengfei",

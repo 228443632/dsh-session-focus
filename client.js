@@ -202,24 +202,55 @@ window.__ModuleLoader__.load({
 }
 
 /* ── Parent / grandparent Workspace rows ───────────────────────────────── */
+/* DSH 0.4 renders each Workspace row as a folder item. Ancestors get fill
+   only (no bars, no outline): nearest row strongest, then fades by depth.
+   Title weight + accent colour carry the hierarchy so it reads even when the
+   pale fill is hard to tell from the hover grey. */
 [data-sidebar-list-area] [data-row-key^="workspace:"][${ANC_ATTR}="1"] {
   --dsh-sf-accent: var(--dsw-alias-state-business-primary, #4d6bfe);
-  background-color: rgba(77, 107, 254, 0.045);
-  background-color: color-mix(in srgb, var(--dsh-sf-accent) 5%, transparent);
+  background-color: rgba(77, 107, 254, 0.08);
+  background-color: color-mix(in srgb, var(--dsh-sf-accent) 8%, transparent);
 }
 [data-sidebar-list-area] [data-row-key^="workspace:"][${ANC_ATTR}="1"]:hover {
-  background-color: rgba(77, 107, 254, 0.1);
-  background-color: color-mix(in srgb, var(--dsh-sf-accent) 10%, transparent);
+  background-color: rgba(77, 107, 254, 0.115);
+  background-color: color-mix(in srgb, var(--dsh-sf-accent) 11.5%, transparent);
+}
+[data-sidebar-list-area] [data-row-key^="workspace:"][${ANC_ATTR}="1"] [class*="projectText"] {
+  color: color-mix(in srgb, var(--dsh-sf-accent) 68%, var(--dsw-alias-label-primary, #0f1115));
+  font-weight: 500;
 }
 [data-sidebar-list-area] [data-row-key^="workspace:"][${ANC_ATTR}="1"] > span:first-child {
   color: color-mix(in srgb, var(--dsh-sf-accent) 55%, var(--dsw-alias-label-tertiary, #6b7280));
 }
 [data-sidebar-list-area] [data-row-key^="workspace:"][${ANC_ATTR}="1"][${DEPTH_ATTR}="1"] {
-  background-color: rgba(77, 107, 254, 0.085);
-  background-color: color-mix(in srgb, var(--dsh-sf-accent) 9%, transparent);
+  background-color: rgba(77, 107, 254, 0.15);
+  background-color: color-mix(in srgb, var(--dsh-sf-accent) 15%, transparent);
+}
+[data-sidebar-list-area] [data-row-key^="workspace:"][${ANC_ATTR}="1"][${DEPTH_ATTR}="1"]:hover {
+  background-color: rgba(77, 107, 254, 0.19);
+  background-color: color-mix(in srgb, var(--dsh-sf-accent) 19%, transparent);
+}
+[data-sidebar-list-area] [data-row-key^="workspace:"][${ANC_ATTR}="1"][${DEPTH_ATTR}="1"] [class*="projectText"] {
+  color: var(--dsh-sf-accent);
+  font-weight: 600;
 }
 [data-sidebar-list-area] [data-row-key^="workspace:"][${ANC_ATTR}="1"][${DEPTH_ATTR}="1"] > span:first-child {
   color: var(--dsh-sf-accent);
+}
+[data-sidebar-list-area] [data-row-key^="workspace:"][${ANC_ATTR}="1"][${DEPTH_ATTR}="2"] {
+  background-color: rgba(77, 107, 254, 0.105);
+  background-color: color-mix(in srgb, var(--dsh-sf-accent) 10.5%, transparent);
+}
+[data-sidebar-list-area] [data-row-key^="workspace:"][${ANC_ATTR}="1"][${DEPTH_ATTR}="2"]:hover {
+  background-color: rgba(77, 107, 254, 0.14);
+  background-color: color-mix(in srgb, var(--dsh-sf-accent) 14%, transparent);
+}
+[data-sidebar-list-area] [data-row-key^="workspace:"][${ANC_ATTR}="1"][${DEPTH_ATTR}="2"] [class*="projectText"] {
+  color: color-mix(in srgb, var(--dsh-sf-accent) 82%, var(--dsw-alias-label-primary, #0f1115));
+  font-weight: 600;
+}
+[data-sidebar-list-area] [data-row-key^="workspace:"][${ANC_ATTR}="1"][${DEPTH_ATTR}="2"] > span:first-child {
+  color: color-mix(in srgb, var(--dsh-sf-accent) 78%, var(--dsw-alias-label-primary, #0f1115));
 }
 
 /* ── Temporary spotlight after pressing locate ─────────────────────────── */
@@ -511,6 +542,23 @@ window.__ModuleLoader__.load({
       }
 
       /* ── highlight derivation ───────────────────────────────────────── */
+      /**
+       * The Workspace project row a section container announces, if any.
+       * Accepts both the flat 0.3 layout (`section > projectRow`) and the
+       * 0.4 row wrapper (`section > span > projectRow`). Nested child groups
+       * live inside `div[role=group]`, whose first elements are sections,
+       * not rows, so they never count as an ancestor header.
+       */
+      function groupHeaderOf(container) {
+        for (const child of container.children) {
+          if (child.nodeType !== 1) continue;
+          if ((child.getAttribute('data-row-key') || '').startsWith('workspace:')) return child;
+          const inner = child.firstElementChild;
+          if (inner && (inner.getAttribute('data-row-key') || '').startsWith('workspace:')) return inner;
+        }
+        return null;
+      }
+
       function reconcile() {
         const listArea = doc.querySelector(LIST_AREA);
         const runRows = new Set();
@@ -541,17 +589,20 @@ window.__ModuleLoader__.load({
             runRows.add(row);
             if (!isSession) continue;
             // Walk up the section wrappers. Each `groupSection` renders its
-            // project row as the FIRST child, followed by child groups and then
-            // its own rows, so a row's nearest section header is its direct
-            // parent, the next one up is the grandparent, and so on.
+            // project row first, followed by child groups and then its own
+            // rows, so a row's nearest section header is its direct parent,
+            // the next one up is the grandparent, and so on. DSH 0.4 wraps
+            // every row in an animated `span`, so the project row is either a
+            // direct child of the section or the first element inside that
+            // wrapper — never assume `firstElementChild` is the row itself.
             let depth = 0;
             let el = row.parentElement;
             while (el && el !== listArea) {
-              const first = el.firstElementChild;
-              if (first && first.nodeType === 1 && (first.getAttribute('data-row-key') || '').startsWith('workspace:')) {
+              const header = groupHeaderOf(el);
+              if (header) {
                 depth += 1;
-                const previous = ancestors.get(first);
-                if (previous === undefined || depth < previous) ancestors.set(first, depth);
+                const previous = ancestors.get(header);
+                if (previous === undefined || depth < previous) ancestors.set(header, depth);
               }
               el = el.parentElement;
             }
